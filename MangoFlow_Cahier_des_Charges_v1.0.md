@@ -201,7 +201,7 @@ dependencies = [
 ]
 ```
 
-**Quand Django 6.0 sortira** : la couche `mangoflow.compat` sera mise à jour pour utiliser les APIs natives (CSP middleware intégré, Tasks Framework intégré) et les packages tiers deviendront optionnels. Le code développeur ne changera pas — l'API MangoFlow reste identique.
+**Évolution future** : quand Django intégrera nativement le CSP middleware et le Tasks Framework, la couche `mangoflow.compat` sera mise à jour pour utiliser les APIs natives et les packages tiers deviendront optionnels. Le code développeur ne changera pas — l'API MangoFlow reste identique.
 
 **Tests CI** : la suite de tests MangoFlow tourne sur :
 - Django 5.2 (LTS, cible principale)
