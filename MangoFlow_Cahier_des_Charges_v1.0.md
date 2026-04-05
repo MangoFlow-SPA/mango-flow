@@ -2224,6 +2224,96 @@ def get_public_stats(request):
     ...
 ```
 
+### 10.9 Streaming de réponse
+
+Pour les actions longues (génération IA, exports de données, rapports PDF), MangoFlow supporte le **streaming de réponse** — une fonctionnalité que Next.js offre via le streaming RSC mais que MangoFlow rend accessible sans React.
+
+#### 10.9.1 Streaming côté serveur
+
+```python
+@action(stream=True)
+def generate_report(request, report_type: str):
+    """Action qui streame sa réponse progressivement."""
+    yield stream.status('Chargement des données...')
+
+    data = load_report_data(report_type)
+    yield stream.progress(30, 'Données chargées')
+
+    yield stream.status('Génération du rapport...')
+    for i, section in enumerate(generate_sections(data)):
+        yield stream.html(f'<div class="section">{section}</div>')
+        yield stream.progress(30 + (i * 60 // len(data.sections)))
+
+    yield stream.progress(100, 'Terminé')
+    yield stream.done({'download_url': '/reports/final.pdf'})
+```
+
+#### 10.9.2 Types de messages stream
+
+| Message | Description | Usage côté client |
+|---|---|---|
+| `stream.status(text)` | Message d'état textuel | Affiché dans l'élément `x-loading` |
+| `stream.progress(percent, text?)` | Barre de progression | Met à jour `x-progress` |
+| `stream.html(fragment)` | Fragment HTML à insérer | Inséré progressivement dans le DOM |
+| `stream.data(dict)` | Données JSON partielles | Met à jour le scope `x-data` réactif |
+| `stream.toast(message, type)` | Notification toast | Affichée immédiatement |
+| `stream.done(result)` | Fin du stream | Déclenche `x-on:success` |
+| `stream.error(message)` | Erreur fatale | Déclenche `x-on:error` |
+
+#### 10.9.3 Côté client
+
+```html
+<button x-action="reports.generate_report"
+        x-params='{"report_type": "monthly"}'
+        x-loading="Préparation..."
+        x-on:stream:status="$el.textContent = $event.detail.text"
+        x-on:stream:html="$refs.output.insertAdjacentHTML('beforeend', $event.detail.html)"
+        x-on:success="window.open($event.detail.download_url)">
+    Générer le rapport
+</button>
+
+<div x-data="{ progress: 0 }" x-on:stream:progress="progress = $event.detail.percent">
+    <progress :value="progress" max="100"></progress>
+    <span x-text="progress + '%'"></span>
+</div>
+
+<div x-ref="output">
+    <!-- Les fragments HTML streamés s'insèrent ici progressivement -->
+</div>
+```
+
+#### 10.9.4 Protocole technique
+
+Le streaming utilise **Server-Sent Events (SSE)** via le header `Content-Type: text/event-stream`. Chaque message `yield` est envoyé comme un événement SSE :
+
+```http
+HTTP/1.1 200 OK
+Content-Type: text/event-stream
+X-MangoFlow-Action: reports.generate_report
+
+event: status
+data: {"text": "Chargement des données..."}
+
+event: progress
+data: {"percent": 30, "text": "Données chargées"}
+
+event: html
+data: {"html": "<div class=\"section\">...</div>"}
+
+event: done
+data: {"download_url": "/reports/final.pdf"}
+```
+
+#### 10.9.5 Cas d'usage
+
+| Cas d'usage | Avantage du streaming |
+|---|---|
+| **Génération IA** (LLM, ChatGPT-like) | L'utilisateur voit la réponse s'écrire progressivement |
+| **Export de données** (CSV, PDF, Excel) | Barre de progression réelle pendant la génération |
+| **Import de fichiers** | Feedback ligne par ligne pendant le traitement |
+| **Calculs longs** (rapports, analytics) | Status updates plutôt qu'un spinner muet pendant 30s |
+| **Traitement batch** | Progression par élément traité |
+
 ---
 
 ## 11. Client Runtime
