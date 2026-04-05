@@ -5538,6 +5538,140 @@ def list_posts(request):
 
 ---
 
+## 46bis. Intégration Data Science et Machine Learning
+
+### 46bis.1 Positionnement
+
+L'écosystème Python (pandas, NumPy, scikit-learn, TensorFlow, PyTorch, Hugging Face) est un **avantage compétitif unique** que Next.js ne peut pas offrir. MangoFlow permet d'intégrer directement des pipelines de data science et de ML dans une application web sans API séparée.
+
+### 46bis.2 Utilisation dans les actions
+
+Les librairies data science Python sont directement utilisables dans les server actions :
+
+```python
+# actions/analytics.py
+import pandas as pd
+from mangoflow import action, stream
+
+@action(auth_required=True)
+def generate_analytics(request, date_from: str, date_to: str):
+    """Génère un rapport analytique avec pandas."""
+    orders = Order.objects.filter(
+        created_at__range=[date_from, date_to]
+    ).values('product__category', 'total', 'created_at')
+
+    df = pd.DataFrame(orders)
+    summary = {
+        'revenue_by_category': df.groupby('product__category')['total'].sum().to_dict(),
+        'daily_trend': df.groupby(df['created_at'].dt.date)['total'].sum().to_dict(),
+        'total_revenue': float(df['total'].sum()),
+        'avg_order_value': float(df['total'].mean()),
+    }
+    return summary
+```
+
+```python
+# actions/ml.py
+from mangoflow import action, stream
+import joblib
+
+# Charger le modèle une fois au démarrage du worker
+_model = joblib.load('models/recommendation_model.pkl')
+
+@action(auth_required=True)
+def get_recommendations(request, user_id: int, limit: int = 5):
+    """Recommandations personnalisées via un modèle ML."""
+    user_features = extract_user_features(user_id)
+    predictions = _model.predict(user_features)
+    product_ids = predictions[:limit].tolist()
+    products = Product.objects.filter(id__in=product_ids)
+    return {'recommendations': products}
+```
+
+### 46bis.3 Streaming pour les traitements longs (IA générative)
+
+L'intégration avec les LLMs (Hugging Face, OpenAI, Anthropic) tire parti du streaming d'actions (Section 10.9) :
+
+```python
+@action(stream=True, auth_required=True)
+def ai_chat(request, message: str, conversation_id: str):
+    """Chat IA avec streaming de la réponse token par token."""
+    import anthropic
+
+    client = anthropic.Anthropic()
+    conversation = Conversation.objects.get(id=conversation_id, user=request.user)
+
+    with client.messages.stream(
+        model="claude-sonnet-4-20250514",
+        messages=conversation.get_messages() + [{"role": "user", "content": message}],
+        max_tokens=1024,
+    ) as response:
+        full_response = ""
+        for text in response.text_stream:
+            full_response += text
+            yield stream.html(f'<span>{text}</span>')
+
+    # Sauvegarder la réponse complète
+    conversation.add_message('user', message)
+    conversation.add_message('assistant', full_response)
+    yield stream.done({'conversation_id': conversation_id})
+```
+
+```html
+<!-- Template : interface de chat IA -->
+<div x-data="{ message: '' }">
+    <div x-ref="chat" class="chat-messages">
+        {% for msg in conversation.messages %}
+            <div class="{{ msg.role }}">{{ msg.content }}</div>
+        {% endfor %}
+    </div>
+
+    <form x-action="ml.ai_chat"
+          x-params='{"conversation_id": "{{ conversation.id }}"}'
+          x-on:stream:html="$refs.chat.insertAdjacentHTML('beforeend', $event.detail.html)">
+        <input name="message" x-model="message" placeholder="Posez une question..." />
+        <button type="submit" x-loading="Réflexion...">Envoyer</button>
+    </form>
+</div>
+```
+
+### 46bis.4 Tâches ML en arrière-plan
+
+Pour les entraînements de modèles et traitements batch lourds :
+
+```python
+@task(queue='ml', timeout=3600)
+def retrain_recommendation_model():
+    """Ré-entraîne le modèle de recommandation chaque nuit."""
+    import pandas as pd
+    from sklearn.ensemble import RandomForestClassifier
+
+    data = pd.DataFrame(Order.objects.all().values())
+    model = RandomForestClassifier(n_estimators=100)
+    model.fit(data[features], data[target])
+    joblib.dump(model, 'models/recommendation_model.pkl')
+    logger.info(f'Model retrained: accuracy={model.score(X_test, y_test):.3f}')
+```
+
+### 46bis.5 Visualisation de données
+
+MangoFlow fournit des filtres de templates pour la visualisation de données :
+
+```django
+{# Graphique en ligne via Chart.js (injecté automatiquement) #}
+{% chart 'line' data=daily_revenue title='Revenus journaliers' x='date' y='total' %}
+
+{# Tableau de données avec tri et recherche intégrés #}
+{% datatable products columns='name,price,stock,category' sortable=True searchable=True %}
+
+{# Export des données affichées #}
+{% export_button data=products formats='csv,xlsx,pdf' %}
+```
+
+Les composants de visualisation sont tree-shakés : Chart.js n'est chargé que sur les pages qui utilisent `{% chart %}`.
+
+---
+
 ## 47. Migration et Adoption
 
 ### 47.1 Migration depuis un projet Django existant

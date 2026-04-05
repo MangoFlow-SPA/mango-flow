@@ -16,7 +16,7 @@
 - [x] **NX-3** Ajouter un **outil de debug/visualisation du cache** — le cache chaotique est la faiblesse #1 de Next.js — *Ajouté en section 16.5*
 - [x] **NX-4** Spécifier les garanties de **stabilité mémoire et zero-downtime deployments** — vs les fuites mémoire et problèmes de déploiement roulant de Next.js — *Ajouté en section 34.12*
 - [x] **NX-5** Spécifier le **streaming de réponse** pour les actions longues (génération IA, exports) — Next.js a le streaming RSC, MangoFlow doit rivaliser — *Ajouté en section 10.9*
-- [ ] **NX-6** Ajouter une section **intégration Data Science / ML** — avantage unique Python que Next.js ne peut pas offrir
+- [x] **NX-6** Ajouter une section **intégration Data Science / ML** — avantage unique Python que Next.js ne peut pas offrir — *Ajouté en section 46bis*
 - [ ] **NX-7** Ajouter le **type-safe routing** avec génération de helpers typés — Next.js n'en a pas nativement, MangoFlow peut faire mieux
 
 ---
