@@ -3825,6 +3825,87 @@ logger.error('Erreur de paiement', exc_info=True)
 
 En mode développement, chaque requête est loggée avec la méthode, l'URL, le status code, le temps de réponse et les queries SQL exécutées.
 
+### 23.4 Monitoring et métriques intégrées
+
+MangoFlow fournit un système de métriques intégré — un différenciateur clé face à Next.js qui ne fournit aucun outil de monitoring natif.
+
+#### 23.4.1 Configuration
+
+```python
+config = Config(
+    monitoring=Config.Monitoring(
+        enabled=True,                 # Défaut: True en production
+        endpoint='/_mango/metrics',   # Endpoint Prometheus-compatible
+        auth_token='metrics-secret',  # Protection de l'endpoint
+        collect=[
+            'requests',               # Requêtes/s, temps de réponse, status codes
+            'database',               # Queries/requête, temps DB, connexions actives
+            'cache',                   # Hit/miss ratio, taille du cache, évictions
+            'memory',                  # Usage mémoire RSS, heap, GC
+            'actions',                 # Appels d'actions, temps d'exécution, erreurs
+            'websocket',              # Connexions actives, messages/s
+            'tasks',                   # Tâches en attente, en cours, échouées
+        ],
+    ),
+)
+```
+
+#### 23.4.2 Métriques collectées
+
+| Catégorie | Métrique | Type | Description |
+|---|---|---|---|
+| **Requêtes** | `mango_http_requests_total` | Counter | Nombre total de requêtes par méthode, route, status |
+| | `mango_http_request_duration_seconds` | Histogram | Temps de réponse (P50, P95, P99) |
+| | `mango_http_requests_in_progress` | Gauge | Requêtes en cours de traitement |
+| | `mango_spa_navigations_total` | Counter | Navigations SPA (fragments) |
+| **Base de données** | `mango_db_queries_total` | Counter | Nombre de queries SQL |
+| | `mango_db_query_duration_seconds` | Histogram | Temps d'exécution des queries |
+| | `mango_db_connections_active` | Gauge | Connexions DB actives dans le pool |
+| | `mango_db_queries_per_request` | Histogram | Nombre de queries par requête HTTP |
+| **Cache** | `mango_cache_hits_total` | Counter | Hits du cache |
+| | `mango_cache_misses_total` | Counter | Misses du cache |
+| | `mango_cache_hit_ratio` | Gauge | Ratio hits / (hits + misses) |
+| **Mémoire** | `mango_process_memory_rss_bytes` | Gauge | Mémoire RSS du processus |
+| | `mango_process_memory_heap_bytes` | Gauge | Mémoire heap Python |
+| **Actions** | `mango_action_calls_total` | Counter | Appels par action |
+| | `mango_action_duration_seconds` | Histogram | Temps d'exécution par action |
+| | `mango_action_errors_total` | Counter | Erreurs par action |
+| **WebSocket** | `mango_ws_connections_active` | Gauge | Connexions WebSocket actives |
+| | `mango_ws_messages_total` | Counter | Messages envoyés/reçus |
+| **Tâches** | `mango_tasks_pending` | Gauge | Tâches en attente |
+| | `mango_tasks_completed_total` | Counter | Tâches terminées |
+| | `mango_tasks_failed_total` | Counter | Tâches échouées |
+
+#### 23.4.3 Endpoint Prometheus
+
+L'endpoint `/_mango/metrics` expose les métriques au format **OpenMetrics / Prometheus** standard, compatible avec Grafana, Datadog, New Relic et tout système de monitoring Prometheus-compatible :
+
+```bash
+curl -H "Authorization: Bearer metrics-secret" https://myapp.com/_mango/metrics
+```
+
+#### 23.4.4 Dashboard intégré en développement
+
+En mode dev, un **panneau Metrics** est ajouté aux DevTools navigateur avec :
+- Graphiques temps réel des requêtes, temps de réponse et queries SQL
+- Alertes visuelles quand le nombre de queries par requête dépasse un seuil (N+1 détection)
+- Usage mémoire du processus Django
+- État du cache (hit ratio en temps réel)
+
+#### 23.4.5 Alertes
+
+```python
+config = Config(
+    monitoring=Config.Monitoring(
+        alerts=[
+            Config.Alert(metric='mango_db_queries_per_request', threshold=20, action='log'),  # Warning si > 20 queries
+            Config.Alert(metric='mango_http_request_duration_seconds', threshold=2.0, action='log'),  # Warning si > 2s
+            Config.Alert(metric='mango_cache_hit_ratio', threshold=0.5, below=True, action='log'),  # Warning si < 50%
+        ],
+    ),
+)
+```
+
 ---
 
 ## 24. Signals
