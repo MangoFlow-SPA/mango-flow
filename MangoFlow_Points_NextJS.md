@@ -17,12 +17,12 @@
 - [x] **NX-4** Spécifier les garanties de **stabilité mémoire et zero-downtime deployments** — vs les fuites mémoire et problèmes de déploiement roulant de Next.js — *Ajouté en section 34.12*
 - [x] **NX-5** Spécifier le **streaming de réponse** pour les actions longues (génération IA, exports) — Next.js a le streaming RSC, MangoFlow doit rivaliser — *Ajouté en section 10.9*
 - [x] **NX-6** Ajouter une section **intégration Data Science / ML** — avantage unique Python que Next.js ne peut pas offrir — *Ajouté en section 46bis*
-- [ ] **NX-7** Ajouter le **type-safe routing** avec génération de helpers typés — Next.js n'en a pas nativement, MangoFlow peut faire mieux
+- [x] **NX-7** Ajouter le **type-safe routing** avec génération de helpers typés — Next.js n'en a pas nativement, MangoFlow peut faire mieux — *Ajouté en section 7.7.1*
 
 ---
 
 | Total | Traités | Restants |
 |---|---|---|
-| 7 | 0 | 7 |
+| 7 | 7 | 0 |
 
 *Créé le 5 avril 2026*

@@ -1110,6 +1110,72 @@ $ mango routes
 └─────────────────────┴──────────────────────┴─────────────┴────────────┘
 ```
 
+#### 7.7.1 Type-safe routing
+
+Next.js ne fournit aucune type-safety sur les routes : un lien vers `/blogg/my-post` (typo) ne sera détecté qu'au runtime. MangoFlow résout ce problème avec des **helpers de routes typés** générés automatiquement.
+
+**Génération automatique** : au démarrage du serveur (et à chaque modification en dev), le framework génère un module Python `mangoflow.routes` avec des fonctions helper pour chaque route :
+
+```python
+# mangoflow/routes.py (généré automatiquement — ne pas modifier)
+from django.urls import reverse
+
+def index() -> str:
+    return reverse('index')
+
+def about() -> str:
+    return reverse('about')
+
+def blog_index() -> str:
+    return reverse('blog:index')
+
+def blog_detail(*, slug: str) -> str:
+    return reverse('blog:detail', kwargs={'slug': slug})
+
+def dashboard_index() -> str:
+    return reverse('dashboard:index')
+
+def api_users() -> str:
+    return reverse('api:users')
+```
+
+**Utilisation dans le code Python** :
+
+```python
+from mangoflow.routes import blog_detail, dashboard_index
+
+@action
+def create_post(request, title: str, content: str):
+    post = Post.objects.create(author=request.user, title=title, content=content)
+    return redirect(blog_detail(slug=post.slug))  # ✅ Typé — erreur IDE si le param manque
+    # return redirect(f'/blog/{post.slug}')        # ❌ Non typé — typo silencieuse
+```
+
+**Utilisation dans les templates** :
+
+```django
+{# Helper template tag — vérifié à la compilation #}
+<a href="{% route 'blog:detail' slug=post.slug %}">{{ post.title }}</a>
+
+{# Erreur à la compilation si la route n'existe pas #}
+<a href="{% route 'blogg:detail' slug=post.slug %}">Typo !</a>
+{# ERROR: Route 'blogg:detail' does not exist. Did you mean 'blog:detail'? #}
+```
+
+**Génération TypeScript** (pour les développeurs JS custom) :
+
+Le fichier `mangoflow.d.ts` (Section 37.4) inclut aussi les helpers de routes typés :
+
+```typescript
+declare namespace MangoFlow.Routes {
+    function index(): string;
+    function blog_detail(params: { slug: string }): string;
+    function dashboard_index(): string;
+}
+```
+
+**Vérification à la compilation** : la commande `mango check` vérifie que tous les liens dans les templates (`{% route %}`, `{% url %}`, `href`) pointent vers des routes existantes avec les bons paramètres. Les liens cassés sont détectés **avant le déploiement**, pas au runtime.
+
 ### 7.8 Accès au routeur Django brut
 
 Pour les cas avancés, le développeur peut ajouter des routes Django classiques via `app.config.py` :
