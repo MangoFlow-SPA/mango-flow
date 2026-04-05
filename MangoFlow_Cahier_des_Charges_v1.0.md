@@ -2759,7 +2759,91 @@ def delete_post(request, post_id: int):
 
 Tous les validateurs de mots de passe Django sont disponibles et configurables via `app.config.py`. Le framework ajoute un indicateur de force de mot de passe côté client.
 
-### 13.6 Sessions
+### 13.6 Authentification multi-facteurs (2FA/MFA)
+
+MangoFlow intègre nativement le support 2FA/MFA, sans package tiers. C'est un différenciateur majeur : Next.js, Nuxt et la plupart des frameworks ne fournissent aucun système d'auth, encore moins du MFA.
+
+#### 13.6.1 Configuration
+
+```python
+# app.config.py
+config = Config(
+    auth=Config.Auth(
+        mfa=Config.MFA(
+            enabled=True,
+            methods=['totp', 'email', 'sms'],  # Méthodes disponibles
+            required_for=['admin', 'staff'],     # Groupes Django qui doivent activer le MFA
+            grace_period=30,                      # Jours avant que le MFA devienne obligatoire
+            remember_device=True,                 # "Faire confiance à cet appareil" pendant N jours
+            remember_duration=30,                 # Durée de la confiance (jours)
+        ),
+    ),
+)
+```
+
+#### 13.6.2 Méthodes supportées
+
+| Méthode | Description | Dépendance |
+|---|---|---|
+| **TOTP** (Time-based OTP) | Google Authenticator, Authy, 1Password — standard RFC 6238 | Aucune (implémentation native) |
+| **Email OTP** | Code à 6 chiffres envoyé par email | Backend email configuré |
+| **SMS OTP** | Code à 6 chiffres envoyé par SMS | Provider SMS configurable (Twilio, Vonage, etc.) |
+| **WebAuthn / Passkeys** | Clés de sécurité (YubiKey), biométrie (Touch ID, Face ID) | Navigateur compatible |
+| **Codes de récupération** | 10 codes à usage unique générés à l'activation | Aucune |
+
+#### 13.6.3 Flux utilisateur
+
+**Activation du MFA** (pages et composants pré-construits) :
+
+1. L'utilisateur accède à `/account/security`
+2. Il choisit une méthode (TOTP, email, SMS, WebAuthn)
+3. Pour TOTP : QR code affiché, l'utilisateur scanne avec son app, saisit le code de vérification
+4. 10 codes de récupération sont générés et affichés (téléchargeables)
+5. MFA activé
+
+**Vérification au login** :
+
+1. L'utilisateur saisit email + mot de passe (étape 1 classique)
+2. Si MFA activé, redirection vers la page de vérification
+3. L'utilisateur saisit son code TOTP/email/SMS ou utilise sa clé de sécurité
+4. Session créée avec le flag `mfa_verified=True`
+
+**Dans les guards** :
+
+```python
+@guard
+def require_mfa(request):
+    """Exige que l'utilisateur ait vérifié le MFA pour cette session."""
+    if not request.session.get('mfa_verified'):
+        return redirect('/auth/mfa-verify', next=request.path)
+```
+
+#### 13.6.4 API pour les développeurs
+
+```python
+from mangoflow.auth.mfa import (
+    is_mfa_enabled, enable_totp, verify_totp,
+    generate_recovery_codes, verify_recovery_code,
+)
+
+# Vérifier si un utilisateur a le MFA activé
+if is_mfa_enabled(user):
+    ...
+
+# Activer TOTP pour un utilisateur (retourne le secret + QR code URI)
+secret, qr_uri = enable_totp(user)
+
+# Vérifier un code TOTP
+is_valid = verify_totp(user, code='123456')
+```
+
+#### 13.6.5 Stockage sécurisé
+
+- Les secrets TOTP sont chiffrés en base de données via `django.core.signing`
+- Les codes de récupération sont hashés (bcrypt) — non récupérables en clair après affichage initial
+- Les tentatives échouées sont rate-limitées (5 tentatives, puis blocage de 15 minutes)
+
+### 13.7 Sessions
 
 Les backends de session Django sont tous supportés : base de données, cache, fichier, cookie signé. Le framework ajoute le support JWT optionnel pour les API stateless.
 
