@@ -49,8 +49,18 @@
 37. [Outils de Développement](#37-outils-de-développement)
 38. [Support Asynchrone](#38-support-asynchrone)
 39. [Système de Vérification](#39-système-de-vérification)
-40. [Roadmap de Développement](#40-roadmap-de-développement)
-41. [Annexes](#41-annexes)
+40. [Accessibilité (a11y)](#40-accessibilité-a11y)
+41. [Progressive Web App (PWA)](#41-progressive-web-app-pwa)
+42. [Feature Flags](#42-feature-flags)
+43. [Concurrence et Édition Collaborative](#43-concurrence-et-édition-collaborative)
+44. [Gestion des Assets Typographiques](#44-gestion-des-assets-typographiques)
+45. [Analytics et Tracking SPA](#45-analytics-et-tracking-spa)
+46. [Multi-tenancy](#46-multi-tenancy)
+47. [Intégration Data Science et ML](#47-intégration-data-science-et-ml)
+48. [Migration et Adoption](#48-migration-et-adoption)
+49. [Spécifications Techniques de Niveau 2 — Index](#spécifications-techniques-de-niveau-2--index)
+50. [Roadmap de Développement](#50-roadmap-de-développement)
+51. [Annexes](#51-annexes)
 
 ---
 
@@ -120,7 +130,7 @@ MangoFlow est composé de cinq couches principales qui interagissent de manière
   │
 [Django Engine] ORM | Auth | Admin | Sessions | Cache | Signals | i18n
   │
-[Client Runtime ~15KB gzip]
+[Client Runtime ~22KB gzip complet, ~5KB minimal — tree-shakable]
   ├─ SPARouter    : interception liens, prefetch, transitions
   ├─ Reactive     : binding déclaratif (x-data, x-bind, x-show, etc.)
   ├─ ActionClient : appels serveur, retry, optimistic updates
@@ -243,6 +253,9 @@ Prérequis : Python 3.12+, Node.js 20+ (pour Vite), pip ou uv.
 | `mango lint` | Vérifie le code | Ruff + djhtml |
 | `mango check` | Vérifie la configuration | System checks étendus |
 | `mango routes` | Affiche toutes les routes | `--verbose, --json` |
+| `mango migrate-project` | Migre un projet Django existant vers MangoFlow | `--full, --structure-only` |
+| `mango refactor <type> <name>` | Renomme un modèle/champ dans tout le projet | `--rename, --dry-run` |
+| `mango optimize` | Suggère les optimisations de relations (N+1) | `--fix, --watch` |
 | `mango manage <cmd>` | Proxy vers manage.py | Accès direct Django |
 
 ### 3.3 Scaffolding interactif
@@ -1583,6 +1596,12 @@ La commande met à jour automatiquement :
 - Les stores qui utilisent le modèle
 - Les fixtures et les tests
 
+**Stratégie technique de `mango refactor`** :
+1. **Fichiers Python** (models, actions, stores, tests) : analyse via l'**AST Python** (`ast.parse`) pour identifier les références exactes au modèle/champ (imports, accès attributs, arguments ORM). Réécriture via `ast.NodeTransformer` — pas de regex fragile.
+2. **Templates HTML** : parsing des tags MangoFlow (`{% query %}`, `{% model_form %}`, `{% component %}`) via le **parser de templates Django** pour extraire les références aux modèles et champs. Remplacement ciblé dans les attributs `from=`, `filter=`, `order=`.
+3. **Fixtures JSON/YAML** : parsing structuré, remplacement des clés `model` et des noms de champs.
+4. **Migrations** : les migrations existantes ne sont **pas modifiées** (elles sont historiques). Une nouvelle migration de renommage est générée automatiquement (`RenameModel` ou `RenameField`).
+
 **Solution 3 — Aliases de modèles** : pour les projets matures où les modèles sont stables mais les templates doivent être découplés :
 
 ```python
@@ -2025,6 +2044,20 @@ MangoFlow fournit un système de formulaires multi-étapes pour les processus co
 - Le back/forward entre étapes préserve les données saisies
 - Le wizard est accessible au clavier et compatible avec les lecteurs d'écran
 
+**Gestion des erreurs** :
+- Si l'action serveur finale échoue (erreur de validation, erreur serveur), le wizard revient à l'**étape concernée** avec les erreurs affichées inline
+- Les données de **toutes les étapes sont préservées** dans le store temporaire — l'utilisateur ne perd rien
+- Le développeur peut capturer l'erreur : `x-on:error="goToStep($event.detail.step)"` pour naviguer vers l'étape fautive
+- Si la connexion est perdue, les données saisies sont **persistées dans sessionStorage** et restaurées au rechargement
+
+```html
+{% wizard 'registration' action='auth.complete_registration'
+         x-on:error="showStepErrors($event.detail)"
+         x-on:success="redirect" %}
+    ...
+{% endwizard %}
+```
+
 ---
 
 ## 10. Server Actions
@@ -2411,6 +2444,28 @@ data: {"download_url": "/reports/final.pdf"}
 | **Calculs longs** (rapports, analytics) | Status updates plutôt qu'un spinner muet pendant 30s |
 | **Traitement batch** | Progression par élément traité |
 
+#### 10.9.6 Gestion de la déconnexion SSE
+
+Si la connexion SSE est coupée pendant un stream (réseau instable, navigateur en arrière-plan) :
+
+1. **Côté client** : le runtime utilise `EventSource` qui implémente la **reconnexion automatique** native du protocole SSE. À la reconnexion, le client envoie le header `Last-Event-ID` avec l'identifiant du dernier événement reçu.
+2. **Côté serveur** : chaque message `yield` est associé à un `id` incrémental. À la reconnexion, le serveur reprend le stream depuis l'événement suivant le `Last-Event-ID`.
+3. **Si le stream est terminé côté serveur** (l'action a fini pendant la déconnexion) : le serveur renvoie directement un événement `done` avec le résultat final.
+4. **Timeout** : si la reconnexion n'arrive pas dans les 60 secondes, le serveur annule l'action (si possible) et libère les ressources.
+
+```http
+# Reconnexion avec reprise
+GET /_mango/stream/reports.generate_report HTTP/1.1
+Last-Event-ID: 7
+
+# Le serveur reprend à l'événement 8
+event: progress
+id: 8
+data: {"percent": 80, "text": "Finalisation..."}
+```
+
+**Feedback utilisateur** : pendant la déconnexion, un indicateur visuel ("Reconnexion...") est affiché. Les données déjà reçues (fragments HTML, progression) sont préservées.
+
 ---
 
 ## 11. Client Runtime
@@ -2783,7 +2838,39 @@ Le framework fournit un ensemble fini d'opérations de mutation, chacune implém
 | **expr** | `computed.expr('len(items) > 0')` | Expression simple | `this.items.length > 0` |
 | **format** | `computed.format('{total} {currency}')` | Formatage de string | `` `${this.total} ${this.currency}` `` |
 
-Le langage d'expression dans `computed.expr()` et les conditions (`count_where`, `any`) supporte un **micro-DSL arithmétique** : accès aux champs (`field`, `item.sub`), opérateurs (`+`, `-`, `*`, `/`, `==`, `!=`, `>`, `<`, `>=`, `<=`, `and`, `or`, `not`), et littéraux (`True`, `False`, `None`, nombres, strings). Ce micro-DSL est parsé par un parser simple (pas un AST Python complet) et a des implémentations jumelles Python/JS.
+Le langage d'expression dans `computed.expr()` et les conditions (`count_where`, `any`) supporte un **micro-DSL arithmétique** parsé par un parser simple (pas un AST Python complet) avec des implémentations jumelles Python/JS.
+
+**Table de traduction complète du micro-DSL** :
+
+| Syntaxe DSL (Python-like) | Traduction JavaScript | Exemple |
+|---|---|---|
+| `field` | `this.field` | `count` → `this.count` |
+| `item.sub` | `item.sub` | `item.price` → `item.price` |
+| `len(field)` | `this.field.length` | `len(items)` → `this.items.length` |
+| `True` / `False` | `true` / `false` | — |
+| `None` | `null` | — |
+| `and` / `or` / `not` | `&&` / `\|\|` / `!` | `active and visible` → `this.active && this.visible` |
+| `==` / `!=` | `===` / `!==` | (comparaison stricte en JS) |
+| `>`, `<`, `>=`, `<=` | `>`, `<`, `>=`, `<=` | — |
+| `+`, `-`, `*`, `/` | `+`, `-`, `*`, `/` | `price * quantity` → `this.price * this.quantity` |
+| `%` (modulo) | `%` | — |
+| `'string'` / `"string"` | `'string'` / `"string"` | — |
+| nombres (`42`, `3.14`) | `42`, `3.14` | — |
+
+**Fonctions supportées dans le DSL** :
+
+| Fonction DSL | Python | JavaScript |
+|---|---|---|
+| `len(x)` | `len(x)` | `x.length` |
+| `abs(x)` | `abs(x)` | `Math.abs(x)` |
+| `round(x)` | `round(x)` | `Math.round(x)` |
+| `min(x, y)` | `min(x, y)` | `Math.min(x, y)` |
+| `max(x, y)` | `max(x, y)` | `Math.max(x, y)` |
+| `str(x)` | `str(x)` | `String(x)` |
+| `int(x)` | `int(x)` | `parseInt(x)` |
+| `float(x)` | `float(x)` | `parseFloat(x)` |
+
+**Non supporté dans le DSL** (erreur à la compilation) : appels de méthodes (`.lower()`, `.split()`), imports, try/except, boucles, compréhensions de listes. Pour ces cas, utiliser un Computed Pattern pré-construit ou une `@action` serveur.
 
 #### Pourquoi les Mutation Patterns éliminent le risque de transpilation
 
@@ -3004,6 +3091,13 @@ config = Config(
             grace_period=30,                      # Jours avant que le MFA devienne obligatoire
             remember_device=True,                 # "Faire confiance à cet appareil" pendant N jours
             remember_duration=30,                 # Durée de la confiance (jours)
+            # Provider SMS (requis si 'sms' dans methods)
+            sms_provider=Config.SMS(
+                backend='twilio',         # twilio | vonage | ovh | custom
+                account_sid='ACXXXX',     # Ou MANGO_SMS_ACCOUNT_SID en .env
+                auth_token='secret',      # Ou MANGO_SMS_AUTH_TOKEN en .env
+                from_number='+221XXXXXX', # Numéro expéditeur
+            ),
         ),
     ),
 )
@@ -3738,6 +3832,22 @@ Les `{% live_query %}` dans les templates s'abonnent automatiquement aux changem
 
 Quand un nouveau Message est créé, le framework détecte le changement via les signals Django `post_save` et envoie le fragment HTML mis à jour via WebSocket au client.
 
+#### 20.3.0 Autorisation des abonnements live query
+
+Quand un client se connecte à une live query via WebSocket, le framework vérifie son autorisation :
+
+1. **Guards de la page** : les guards de la route contenant le `{% live_query %}` sont réévalués à la connexion WebSocket (même logique que pour les requêtes HTTP)
+2. **Filtre par utilisateur** : si la live query contient `filter='user=request.user'`, seuls les changements de l'utilisateur connecté sont envoyés
+3. **Autorisation du channel** : si un `@channel` est défini (Section 20.2), sa fonction d'autorisation est appelée
+
+```python
+# Si la live query est dans pages/dashboard/index.html qui a un __guard.py require_auth,
+# alors seuls les utilisateurs authentifiés reçoivent les mises à jour WebSocket.
+# Les utilisateurs non authentifiés ne peuvent pas s'abonner.
+```
+
+**Règle de sécurité** : une live query ne peut jamais envoyer des données que l'utilisateur ne pourrait pas voir via une requête HTTP classique. Les mêmes guards, permissions et filtres `query_hidden_fields` (Section 8.3.4) s'appliquent.
+
 #### 20.3.1 Mécanisme de détection des changements
 
 Le système de live queries repose sur les **signals Django** (`post_save`, `post_delete`, `m2m_changed`) pour détecter les modifications sur les modèles observés. Quand un signal est déclenché :
@@ -4366,7 +4476,7 @@ notify(user, 'Nouveau commentaire sur votre article', type='info', link='/blog/m
 
 ### 29.1 Flux RSS/Atom
 
-Le framework de syndication Django est accessible directement :
+Le framework de syndication Django est accessible via le décorateur `@feed` qui encapsule `django.contrib.syndication.views.Feed` :
 
 ```python
 # pages/api/feed.py
@@ -4374,7 +4484,39 @@ from mangoflow import feed
 
 @feed(title='Mon Blog', link='/blog')
 def blog_feed():
+    """Génère un flux RSS/Atom à /api/feed"""
     return Post.objects.filter(published=True).order_by('-created_at')[:20]
+```
+
+**Paramètres du décorateur `@feed`** :
+
+| Paramètre | Type | Description |
+|---|---|---|
+| `title` | `str` | Titre du flux |
+| `link` | `str` | URL du site associé |
+| `description` | `str` (optionnel) | Description du flux |
+| `format` | `'rss'` \| `'atom'` (défaut: `'rss'`) | Format de sortie |
+| `item_title` | `str` (défaut: `'title'`) | Attribut du modèle pour le titre de chaque élément |
+| `item_description` | `str` (défaut: `'excerpt'` ou `'content'`) | Attribut pour la description |
+| `item_link` | `str` (optionnel) | Attribut ou expression pour le lien (`'get_absolute_url'`) |
+| `item_pubdate` | `str` (défaut: `'created_at'`) | Attribut pour la date de publication |
+
+**Mapping interne** : le décorateur génère une sous-classe de `django.contrib.syndication.views.Feed` et l'enregistre comme vue sur la route correspondante. Le QuerySet retourné par la fonction décorée est utilisé comme `items()`.
+
+```python
+# Exemple avancé avec personnalisation complète
+@feed(
+    title='Actualités Tech',
+    link='/news',
+    description='Les dernières actualités technologiques',
+    format='atom',
+    item_title='headline',
+    item_description='summary',
+    item_link='get_absolute_url',
+    item_pubdate='published_at',
+)
+def tech_news_feed():
+    return Article.objects.filter(category='tech', published=True)[:50]
 ```
 
 ### 29.2 Sitemaps
@@ -4517,6 +4659,42 @@ Les tâches planifiées sont configurées via le décorateur `@task(schedule=...
 | LCP | < 2.5s | Pas de JS blocking, images optimisées |
 | CLS | 0 | Layouts stables, skeleton loaders |
 | FID | < 100ms | Runtime non-bloquant |
+
+#### 33.1.1 Protocole de benchmark
+
+Les objectifs de performance sont mesurés selon un protocole standardisé et reproductible :
+
+**Application de référence** : le template `blog` (Section 48.6.2) avec 1000 articles, 50 catégories, 10 000 commentaires, 100 utilisateurs.
+
+**Environnement de mesure** :
+
+| Paramètre | Valeur |
+|---|---|
+| Serveur | 2 vCPU, 4 GB RAM (ex : DigitalOcean Droplet, AWS t3.medium) |
+| Base de données | PostgreSQL 16 sur la même machine |
+| Cache | Redis 7 sur la même machine |
+| Serveur ASGI | Uvicorn, 4 workers |
+| Réseau | Latence simulée 20ms (tc netem) pour reproduire un déploiement cloud |
+| Navigateur | Chrome headless, profil "Fast 3G" pour les métriques Web Vitals |
+
+**Outils de mesure** :
+
+| Métrique | Outil |
+|---|---|
+| TTFB, throughput | `wrk` ou `k6` (1000 requêtes, 10 connexions concurrentes) |
+| Navigation SPA | Performance API navigateur (`performance.measure()`) |
+| LCP, CLS, FID | Lighthouse CI (3 runs, médiane) |
+| Taille runtime JS | `mango build --analyze` (taille gzip mesurée) |
+| Queries SQL / requête | Monitoring intégré (Section 23.4) |
+
+**Commande** : `mango benchmark` exécute le protocole complet et génère un rapport :
+
+```bash
+mango benchmark --app=blog --report=html
+# Génère benchmark_report.html avec les résultats, graphiques et comparaison aux objectifs
+```
+
+Les résultats du benchmark sont publiés avec chaque release de MangoFlow pour garantir la non-régression.
 
 ### 33.2 Optimisations automatiques
 
@@ -5676,13 +5854,13 @@ def list_posts(request):
 
 ---
 
-## 46bis. Intégration Data Science et Machine Learning
+## 47. Intégration Data Science et Machine Learning
 
-### 46bis.1 Positionnement
+### 47.1 Positionnement
 
 L'écosystème Python (pandas, NumPy, scikit-learn, TensorFlow, PyTorch, Hugging Face) est un **avantage compétitif unique** que Next.js ne peut pas offrir. MangoFlow permet d'intégrer directement des pipelines de data science et de ML dans une application web sans API séparée.
 
-### 46bis.2 Utilisation dans les actions
+### 47.2 Utilisation dans les actions
 
 Les librairies data science Python sont directement utilisables dans les server actions :
 
@@ -5726,7 +5904,7 @@ def get_recommendations(request, user_id: int, limit: int = 5):
     return {'recommendations': products}
 ```
 
-### 46bis.3 Streaming pour les traitements longs (IA générative)
+### 47.3 Streaming pour les traitements longs (IA générative)
 
 L'intégration avec les LLMs (Hugging Face, OpenAI, Anthropic) tire parti du streaming d'actions (Section 10.9) :
 
@@ -5773,7 +5951,7 @@ def ai_chat(request, message: str, conversation_id: str):
 </div>
 ```
 
-### 46bis.4 Tâches ML en arrière-plan
+### 47.4 Tâches ML en arrière-plan
 
 Pour les entraînements de modèles et traitements batch lourds :
 
@@ -5791,7 +5969,7 @@ def retrain_recommendation_model():
     logger.info(f'Model retrained: accuracy={model.score(X_test, y_test):.3f}')
 ```
 
-### 46bis.5 Visualisation de données
+### 47.5 Visualisation de données
 
 MangoFlow fournit des filtres de templates pour la visualisation de données :
 
@@ -5810,11 +5988,11 @@ Les composants de visualisation sont tree-shakés : Chart.js n'est chargé que s
 
 ---
 
-## 47. Migration et Adoption
+## 48. Migration et Adoption
 
-### 47.1 Migration depuis un projet Django existant
+### 48.1 Migration depuis un projet Django existant
 
-#### 47.1.1 Outil `mango migrate-project`
+#### 48.1.1 Outil `mango migrate-project`
 
 La commande `mango migrate-project` analyse un projet Django existant et génère une structure MangoFlow initiale :
 
@@ -5848,7 +6026,7 @@ mango migrate-project
    Ajoutez vos nouvelles pages dans pages/ progressivement.
 ```
 
-#### 47.1.2 Stratégie de migration page par page
+#### 48.1.2 Stratégie de migration page par page
 
 La migration recommandée est **incrémentale** — pas de big bang :
 
@@ -5864,9 +6042,9 @@ La migration recommandée est **incrémentale** — pas de big bang :
 
 Chaque étape est indépendante et réversible. Le projet peut rester indéfiniment dans un état hybride (MangoFlow + Django classique).
 
-### 47.2 Vendor lock-in et migration sortante
+### 48.2 Vendor lock-in et migration sortante
 
-#### 47.2.1 Évaluation du lock-in
+#### 48.2.1 Évaluation du lock-in
 
 MangoFlow introduit des abstractions propriétaires. Voici l'évaluation honnête du couplage :
 
@@ -5883,7 +6061,7 @@ MangoFlow introduit des abstractions propriétaires. Voici l'évaluation honnêt
 | **Guards / Middlewares de route** | Faible — concept Django standard | Convertible en `LoginRequiredMixin` / middleware classique |
 | **Admin, Auth, Tests** | Aucun — pur Django | 100% portable |
 
-#### 47.2.2 Commande `mango eject`
+#### 48.2.2 Commande `mango eject`
 
 La commande `mango eject` (Section 37.6.3) convertit le projet en Django standard :
 - Génère `urls.py` avec tous les URL patterns explicites
@@ -5892,16 +6070,16 @@ La commande `mango eject` (Section 37.6.3) convertit le projet en Django standar
 - Les attributs `x-*` restent dans le HTML (le package `mangoflow` installé en mode library continue de fournir le runtime JS)
 - Les `{% component %}` sont convertis en `{% include %}` avec contexte
 
-#### 47.2.3 Atténuation du lock-in
+#### 48.2.3 Atténuation du lock-in
 
 - Les **modèles, l'admin, l'auth et les tests** sont du pur Django — zéro lock-in
 - Les **attributs `x-*`** suivent une syntaxe volontairement proche d'Alpine.js — une migration vers Alpine.js nécessiterait des ajustements mineurs (remplacer `$store` par `Alpine.store`, etc.)
 - La commande `mango eject` est toujours disponible comme filet de sécurité
 - Le développeur peut utiliser des vues Django classiques dans `pages/` (Section 4.4.2) pour limiter le couplage sur les parties critiques
 
-### 47.3 Compatibilité avec l'écosystème Django
+### 48.3 Compatibilité avec l'écosystème Django
 
-#### 47.3.1 Apps Django tierces testées
+#### 48.3.1 Apps Django tierces testées
 
 | Package | Compatible | Notes |
 |---|---|---|
@@ -5916,7 +6094,7 @@ La commande `mango eject` (Section 37.6.3) convertit le projet en Django standar
 | `django-celery-beat` | Oui | Alternative au Django Tasks Framework si préféré |
 | `django-import-export` | Oui | Fonctionne dans l'admin Django standard |
 
-#### 47.3.2 Template tags tiers
+#### 48.3.2 Template tags tiers
 
 Les template tags Django tiers (`{% load %}`) fonctionnent normalement dans les templates MangoFlow. Le compilateur de templates ne modifie pas le comportement des tags non-MangoFlow :
 
@@ -5930,7 +6108,7 @@ Les template tags Django tiers (`{% load %}`) fonctionnent normalement dans les 
 {% endfor %}
 ```
 
-#### 47.3.3 Middlewares tiers
+#### 48.3.3 Middlewares tiers
 
 Les middlewares Django tiers sont ajoutés via `django_settings` :
 
@@ -5947,9 +6125,9 @@ config = Config(
 
 Les middlewares tiers s'exécutent dans la chaîne Django standard, avant les middlewares MangoFlow (SPAMiddleware, etc.). L'ordre peut être contrôlé via `MIDDLEWARE_BEFORE` et `MIDDLEWARE_AFTER` dans `django_settings`.
 
-### 47.4 Dépendance Node.js
+### 48.4 Dépendance Node.js
 
-#### 47.4.1 Justification
+#### 48.4.1 Justification
 
 Node.js est requis (v20+) pour le build system Vite qui fournit :
 - HMR instantané des templates, CSS et JavaScript
@@ -5959,7 +6137,7 @@ Node.js est requis (v20+) pour le build system Vite qui fournit :
 
 Ce choix est un compromis délibéré : les alternatives pure-Python pour le bundling d'assets n'offrent pas la même qualité d'expérience développeur (pas de HMR sub-seconde, pas de code splitting, écosystème de plugins limité).
 
-#### 47.4.2 Runtimes alternatifs
+#### 48.4.2 Runtimes alternatifs
 
 MangoFlow supporte **Bun** comme alternative drop-in à Node.js :
 
@@ -5974,7 +6152,7 @@ config = Config(
 
 Bun est détecté automatiquement s'il est installé et que Node.js ne l'est pas.
 
-#### 47.4.3 Mode sans Node.js (limité)
+#### 48.4.3 Mode sans Node.js (limité)
 
 Pour les environnements sans Node.js (CI minimal, conteneurs ultra-légers), un mode dégradé est disponible :
 
@@ -5990,9 +6168,9 @@ Ce mode :
 
 Ce mode est destiné au déploiement sur des environnements contraints, pas au développement.
 
-### 47.5 Politique de versioning
+### 48.5 Politique de versioning
 
-#### 47.5.1 Versioning sémantique
+#### 48.5.1 Versioning sémantique
 
 MangoFlow suit le **Semantic Versioning 2.0** (semver) :
 
@@ -6002,7 +6180,7 @@ MangoFlow suit le **Semantic Versioning 2.0** (semver) :
 | **MINOR** (0.X.0) | Nouvelles fonctionnalités rétrocompatibles | Nouveau tag template, nouvelle option de config |
 | **PATCH** (0.0.X) | Corrections de bugs et sécurité | Fix de bug, patch de sécurité |
 
-#### 47.5.2 Politique de dépréciation
+#### 48.5.2 Politique de dépréciation
 
 - Toute fonctionnalité à supprimer est **dépréciée** pendant au minimum **une version MINOR** avant suppression
 - Les dépréciations émettent un `DeprecationWarning` Python visible dans les logs et dans `mango check`
@@ -6014,7 +6192,7 @@ mango upgrade --check    # Liste les changements nécessaires
 mango upgrade --apply    # Applique les corrections automatiques (renommages, etc.)
 ```
 
-#### 47.5.3 Support des versions
+#### 48.5.3 Support des versions
 
 | Version | Support | Durée |
 |---|---|---|
@@ -6022,9 +6200,9 @@ mango upgrade --apply    # Applique les corrections automatiques (renommages, et
 | Version MAJOR précédente (N-1) | Corrections de sécurité uniquement | 12 mois après la sortie de la MAJOR suivante |
 | Versions plus anciennes | Aucun support | — |
 
-### 47.6 Stratégie pédagogique
+### 48.6 Stratégie pédagogique
 
-#### 47.6.1 Documentation par niveau
+#### 48.6.1 Documentation par niveau
 
 | Niveau | Contenu | Public |
 |---|---|---|
@@ -6034,7 +6212,7 @@ mango upgrade --apply    # Applique les corrections automatiques (renommages, et
 | **Référence API** | Documentation exhaustive de chaque tag, décorateur, config, CLI | Tous niveaux (lookup) |
 | **Architecture interne** | Compilateur, runtime, protocole RPC, code generation — pour les contributeurs | Avancé |
 
-#### 47.6.2 Projets de référence
+#### 48.6.2 Projets de référence
 
 Le framework inclut des **templates de démarrage** accessibles via `mango create --template` :
 
@@ -6048,7 +6226,7 @@ Le framework inclut des **templates de démarrage** accessibles via `mango creat
 
 Chaque template est un projet complet et fonctionnel, commenté et testé, servant à la fois de point de départ et de documentation vivante.
 
-#### 47.6.3 Équipe de développement
+#### 48.6.3 Équipe de développement
 
 **Taille estimée pour la roadmap (Section 48)** :
 
@@ -6142,9 +6320,9 @@ Les spécifications techniques détaillées nécessaires à l'implémentation so
 
 ---
 
-## 48. Roadmap de Développement
+## 50. Roadmap de Développement
 
-### 48.1 Phase 1 — Fondations (Semaines 1-8)
+### 50.1 Phase 1 — Fondations (Semaines 1-8)
 
 **Objectif** : Un projet MangoFlow fonctionnel de bout en bout avec navigation SPA.
 
@@ -6157,7 +6335,7 @@ Les spécifications techniques détaillées nécessaires à l'implémentation so
 - Configuration `app.config.py`
 - Serveur de développement unifié
 
-### 48.2 Phase 2 — Composants et Actions (Semaines 9-16)
+### 50.2 Phase 2 — Composants et Actions (Semaines 9-16)
 
 **Objectif** : Système de composants complet et server actions.
 
@@ -6168,7 +6346,7 @@ Les spécifications techniques détaillées nécessaires à l'implémentation so
 - Guards de routes
 - Formulaires : `{% form %}`, `{% field %}`, validation client
 
-### 48.3 Phase 3 — State et Realtime (Semaines 17-24)
+### 50.3 Phase 3 — State et Realtime (Semaines 17-24)
 
 **Objectif** : State management et temps réel.
 
@@ -6178,7 +6356,7 @@ Les spécifications techniques détaillées nécessaires à l'implémentation so
 - View Transitions API
 - Cache multi-niveaux
 
-### 48.4 Phase 4 — Écosystème (Semaines 25-36)
+### 50.4 Phase 4 — Écosystème (Semaines 25-36)
 
 **Objectif** : Complétude fonctionnelle et qualité production.
 
@@ -6193,7 +6371,7 @@ Les spécifications techniques détaillées nécessaires à l'implémentation so
 - Système de plugins
 - Templates de démarrage (blog, e-commerce, SaaS)
 
-### 48.5 Phase 5 — Maturité (Semaines 37+)
+### 50.5 Phase 5 — Maturité (Semaines 37+)
 
 **Objectif** : Écosystème et communauté.
 
@@ -6206,9 +6384,9 @@ Les spécifications techniques détaillées nécessaires à l'implémentation so
 
 ---
 
-## 49. Annexes
+## 51. Annexes
 
-### 49.1 Glossaire
+### 51.1 Glossaire
 
 | Terme | Définition |
 |---|---|
@@ -6223,7 +6401,7 @@ Les spécifications techniques détaillées nécessaires à l'implémentation so
 | File-based routing | Génération automatique des routes depuis la structure de fichiers |
 | HMR | Hot Module Replacement — rechargement partiel sans perte d'état |
 
-### 49.2 Correspondance Django ↔ MangoFlow
+### 51.2 Correspondance Django ↔ MangoFlow
 
 | Concept Django | Equivalent MangoFlow | Notes |
 |---|---|---|
@@ -6240,7 +6418,7 @@ Les spécifications techniques détaillées nécessaires à l'implémentation so
 | static/ | static/ + Vite | Build system intégré |
 | tests.py | tests/ | pytest + Playwright |
 
-### 49.3 Compatibilité Django
+### 51.3 Compatibilité Django
 
 MangoFlow maintient une compatibilité totale avec l'écosystème Django. Tout code Django valide fonctionne dans un projet MangoFlow. Le framework n'est pas un fork de Django mais une couche par-dessus Django qui organise et enrichit l'expérience développeur. Le développeur peut à tout moment « descendre » au niveau Django brut pour les cas non couverts par les abstractions MangoFlow.
 
