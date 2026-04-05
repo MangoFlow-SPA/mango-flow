@@ -1327,24 +1327,55 @@ def _page_blog_index(request, **url_params):
     return render(request, 'pages/blog/index.html', context)
 ```
 
-**Étape 4 — Optimisation automatique des relations** : Le compilateur effectue une analyse statique du bloc template suivant chaque `{% query %}` pour détecter les accès aux relations :
+**Étape 4 — Optimisation automatique des relations (approche additive)** :
 
-- **Détection directe** : `{{ post.author.name }}` → ajoute `select_related('author')`
-- **Détection dans les boucles** : `{% for post in posts %}{{ post.author }}{% endfor %}` → `select_related('author')`
-- **Détection dans les composants** : si `{% component 'post_card' post=post %}` accède à `post.tags` dans sa définition → `prefetch_related('tags')`
-- **Détection transitive** : `{{ post.author.profile.avatar }}` → `select_related('author__profile')`
+Le compilateur effectue une analyse statique **prudente et additive** pour détecter les accès aux relations et ajouter automatiquement les `select_related`/`prefetch_related` appropriés. L'approche est conçue pour être **sûre par défaut** : une optimisation manquée cause un N+1 (détectable au runtime), jamais un comportement incorrect.
 
-**Limites de la détection automatique** :
-- Les accès via des filtres custom ou des méthodes de modèle ne sont pas détectés
-- Les accès conditionnels (`{% if post.author %}`) sont inclus par prudence (mieux vaut un JOIN inutile qu'un N+1)
-- Le développeur peut forcer les relations via les paramètres explicites `select_related` et `prefetch_related` sur le tag `{% query %}`
+**Niveaux de détection (implémentés progressivement)** :
 
-**Override manuel** :
+| Niveau | Portée | Fiabilité | Phase |
+|---|---|---|---|
+| **L1 — Accès directs** | `{{ post.author.name }}` dans le même template | ~100% fiable | Phase 1 |
+| **L2 — Boucles** | `{% for post in posts %}{{ post.author }}{% endfor %}` | ~100% fiable | Phase 1 |
+| **L3 — Conditionnels** | `{% if post.author %}` (inclus par prudence) | ~95% fiable | Phase 2 |
+| **L4 — Composants (1 niveau)** | Props passées à un composant enfant direct | ~90% fiable | Phase 3 |
+
+**Ce qui n'est PAS détecté automatiquement** (par choix de sécurité) :
+- Les accès via des filtres custom ou des méthodes de modèle (impossible sans exécution)
+- Les accès à travers des composants imbriqués à plus d'un niveau de profondeur (trop de faux positifs)
+- Les accès conditionnels complexes (`{% if condition %}{{ post.author }}{% endif %}` où `condition` est évaluée au runtime)
+
+**Filet de sécurité : détection N+1 au runtime** :
+
+Le monitoring intégré (Section 23.4) détecte automatiquement les N+1 queries au runtime et émet un warning :
+
+```
+[MangoFlow:Perf] ⚠ N+1 detected in pages/blog/index.html:
+  {% query 'posts' from='blog.Post' %} executes 1 + 10 queries
+  → post.author accessed 10 times without select_related
+  Fix: add select_related='author' to the {% query %} tag
+  Or: mango optimize --fix (applies automatically)
+```
+
+**Commande `mango optimize`** : analyse le projet au runtime (en dev) et suggère les optimisations de relations :
+
+```bash
+mango optimize                # Affiche les suggestions
+mango optimize --fix          # Applique les select_related/prefetch_related manquants
+mango optimize --watch        # Mode continu (suggère en temps réel pendant le dev)
+```
+
+**Override manuel** (toujours disponible et prioritaire) :
 
 ```django
-{# Désactiver l'auto-détection et spécifier manuellement #}
-{% query 'posts' from='blog.Post' select_related='author,author__profile' prefetch_related='tags,comments' auto_relations=False %}
+{# Spécifier manuellement les relations #}
+{% query 'posts' from='blog.Post' select_related='author,author__profile' prefetch_related='tags,comments' %}
+
+{# Désactiver l'auto-détection pour cette query #}
+{% query 'posts' from='blog.Post' auto_relations=False select_related='author' %}
 ```
+
+**Principe** : l'analyse statique est un **bonus d'optimisation**, pas une promesse de couverture totale. Le vrai filet de sécurité est le monitoring N+1 au runtime + la commande `mango optimize`.
 
 #### 8.3.2 Grammaire du langage d'expression
 
@@ -2409,12 +2440,46 @@ Le runtime JavaScript embarqué automatiquement dans chaque page est un module �
 | Transitions | ~3 KB | Morphing DOM (idiomorph), animations, View Transitions API | Toujours (couplé au SPARouter) |
 | DevTools | ~5 KB | Error overlay, HMR, inspecteur | Dev uniquement, tree-shaké en prod |
 
-**Stratégie de taille** : le budget de 22 KB gzippé pour le bundle complet est réaliste grâce à :
-- **Pas de virtual DOM** : le système réactif manipule le DOM directement via des Proxies et des mutations ciblées
-- **idiomorph** (~2.5 KB gzip) au lieu d'une lib de diffing complète
-- **Pas de parser HTML** côté client : les fragments HTML arrivent du serveur déjà rendus
-- **Shared code** : les modules partagent un micro-kernel commun (event bus, fetch wrapper, DOM utils) de ~1.5 KB
-- **ES2022** : pas de polyfills, les navigateurs modernes supportent Proxy, IntersectionObserver, View Transitions
+**Stratégie de taille et dé-risquage** :
+
+Le module **Reactive** (~5 KB, le plus complexe) est basé sur **petite-vue** (https://github.com/vuejs/petite-vue, ~6 KB gzip), une distribution minimale de Vue.js créée par Evan You (créateur de Vue.js). Ce choix dé-risque significativement le développement :
+
+| Aspect | Construire from scratch | Basé sur petite-vue |
+|---|---|---|
+| Temps de développement du moteur réactif | 8-12 semaines | 2-3 semaines (adaptation) |
+| Bugs de réactivité | Inévitables les premiers mois | Moteur éprouvé par la communauté Vue |
+| Syntaxe `x-*` | À inventer et documenter | Proche de la syntaxe `v-` de Vue (familière à des millions de devs) |
+| Proxy-based reactivity | À implémenter | Déjà implémenté et testé |
+| Taille | Risque de dépassement | Connu et contrôlé (~6 KB) |
+
+**Adaptations de petite-vue pour MangoFlow** :
+- Renommage des directives `v-*` en `x-*` (convention MangoFlow)
+- Ajout des magic properties MangoFlow (`$store`, `$action`, `$dispatch`)
+- Intégration avec le SPARouter (préservation d'état au morphing)
+- Suppression des fonctionnalités non utilisées (tree-shaking)
+
+**Les autres modules** sont des implémentations simples et ciblées :
+- **SPARouter** : ~200 lignes de TypeScript (fetch + History API + IntersectionObserver)
+- **ActionClient** : ~150 lignes (fetch wrapper avec CSRF + retry + SSE streaming)
+- **StoreClient** : ~100 lignes (Proxy wrapper + localStorage + événements)
+- **LiveSocket** : ~150 lignes (WebSocket natif + reconnexion + heartbeat)
+- **Transitions** : idiomorph (~2.5 KB, librairie existante) + ~50 lignes de glue
+- **Shared kernel** : ~100 lignes (event bus, DOM utils)
+
+**Budget validé** :
+
+| Module | Librairie existante | Code custom | Total estimé (gzip) |
+|---|---|---|---|
+| Reactive | petite-vue (~6 KB) | ~0.5 KB adaptations | ~5 KB (tree-shaké) |
+| SPARouter | — | ~1.5 KB | ~4 KB (+ prefetch) |
+| Transitions | idiomorph (~2.5 KB) | ~0.3 KB | ~3 KB |
+| ActionClient | — | ~1.2 KB | ~3 KB (+ SSE streaming) |
+| StoreClient | — | ~0.8 KB | ~3 KB (+ persist) |
+| LiveSocket | — | ~1 KB | ~3 KB (+ replay) |
+| Shared kernel | — | ~0.5 KB | ~0.5 KB |
+| **Total complet** | | | **~21.5 KB** |
+
+La dépendance sur petite-vue et idiomorph (deux librairies éprouvées et maintenues) réduit le code custom à ~5.8 KB, ce qui rend le budget réaliste et le développement faisable dans les délais de la Phase 1.
 
 ### 11.3 Navigation SPA
 
@@ -2635,42 +2700,33 @@ class OnlineStore:
 
 ### 12.4 Architecture technique des stores
 
-#### 12.4.1 Architecture des stores : Déclaratif + Actions
+#### 12.4.1 Architecture des stores : Mutation Patterns (zéro transpilation)
 
-Les stores MangoFlow adoptent un modèle **déclaratif** : le Python définit le **schéma** (state, computed, mutations simples) et la **logique métier** reste dans les server actions. Il n'y a **pas de transpilation de Python arbitraire en JavaScript**. Cette séparation claire élimine toute ambiguïté sur ce qui s'exécute où.
+Les stores MangoFlow adoptent un modèle **purement déclaratif** basé sur des **Mutation Patterns** pré-construits. Il n'y a **aucune transpilation de Python en JavaScript** — ni complète, ni partielle. Les mutations et computed sont exprimés via des opérateurs déclaratifs que le framework implémente nativement en Python ET en JavaScript.
 
-**Principe fondamental** : le store Python est une **déclaration d'intention**, pas du code exécuté côté client. Le framework génère le JavaScript côté client à partir de cette déclaration.
+**Principe fondamental** : le store Python est une **déclaration de schéma et d'opérations**, pas du code à transpiler. Le framework embarque des implémentations jumelles (Python + JS) pour chaque opération.
 
 ```python
-# stores/cart.py (Python — déclaration du store)
+# stores/cart.py
+from mangoflow import store, persist, computed, mutations
+
 @store
 @persist
 class CartStore:
-    # ── State : les propriétés avec leurs valeurs par défaut ──
+    # ── State : propriétés typées avec valeurs par défaut ──
     items: list[dict] = []
     currency: str = 'XOF'
 
-    # ── Computed : expressions déclaratives (recalculées automatiquement) ──
-    @computed
-    def total(self) -> float:
-        return sum(item['price'] * item['quantity'] for item in self.items)
+    # ── Computed : expressions déclaratives ──
+    total = computed.sum('items', 'price * quantity')
+    count = computed.sum('items', 'quantity')
+    is_empty = computed.expr('len(items) == 0')
 
-    @computed
-    def count(self) -> int:
-        return sum(item['quantity'] for item in self.items)
-
-    # ── Mutations : opérations simples sur le state (exécutées côté client) ──
-    @mutation
-    def remove_item(self, product_id: int):
-        self.items = [i for i in self.items if i['product_id'] != product_id]
-
-    @mutation
-    def clear(self):
-        self.items = []
-
-    @mutation
-    def set_currency(self, currency: str):
-        self.currency = currency
+    # ── Mutations : opérations pré-construites (exécutées côté client) ──
+    remove_item = mutations.filter_out('items', by='product_id')
+    update_quantity = mutations.update_where('items', match='product_id', set='quantity')
+    clear = mutations.reset('items')
+    set_currency = mutations.set('currency')
 ```
 
 ```python
@@ -2678,83 +2734,99 @@ class CartStore:
 @action
 def add_to_cart(request, product_id: int, quantity: int = 1):
     product = Product.objects.get(id=product_id)
-    cart = get_store(request, 'cart')
-    cart.items.append({
+    return store_update('cart', mutations.append('items', {
         'product_id': product.id,
         'name': product.name,
         'price': float(product.price),
         'quantity': quantity,
-    })
-    return store_update('cart', cart)  # Renvoie le delta au client
+    }))
 ```
 
-**Trois types de membres, clairement séparés** :
+**Quatre types de membres, séparation totale** :
 
-| Type | Décorateur | Où ça s'exécute | Ce que ça peut faire |
+| Type | Syntaxe | Où ça s'exécute | Transpilation nécessaire ? |
 |---|---|---|---|
-| **State** | (propriétés typées) | Client (JS) | Déclarer les données et leurs types |
-| **Computed** | `@computed` | Client (JS) | Expressions de calcul sur le state — traduites automatiquement |
-| **Mutation** | `@mutation` | Client (JS) | Assignations simples sur `self.*` — traduites automatiquement |
-| **Logique métier** | `@action` dans `actions/` | Serveur (Python) | ORM, services, validations, tout Python |
+| **State** | Propriétés typées | Client (JS) | Non — déclaration pure |
+| **Computed** | `computed.sum(...)`, `computed.expr(...)` | Client (JS) | Non — opérateurs pré-implémentés en JS |
+| **Mutation** | `mutations.set(...)`, `mutations.filter_out(...)` | Client (JS) | Non — opérateurs pré-implémentés en JS |
+| **Logique métier** | `@action` dans `actions/` | Serveur (Python) | Non — Python pur |
 
-**Ce qui est traduit en JavaScript (mutations et computed)** :
+#### Mutation Patterns disponibles
 
-Les mutations et computed ne supportent qu'un **sous-ensemble réduit et prévisible** de Python :
+Le framework fournit un ensemble fini d'opérations de mutation, chacune implémentée **nativement** en Python et en JavaScript (pas de transpilation, pas de divergence) :
 
-| Autorisé | Exemple | Traduction JS |
-|---|---|---|
-| Assignation directe | `self.items = []` | `this.items = []` |
-| Filtrage de liste | `self.items = [i for i in self.items if i['id'] != id]` | `this.items = this.items.filter(i => i.id !== id)` |
-| Append | `self.items.append(x)` | `this.items.push(x)` |
-| Opérations arithmétiques | `sum(i['price'] for i in self.items)` | `this.items.reduce((s, i) => s + i.price, 0)` |
-| Accès aux propriétés | `self.count`, `item['price']` | `this.count`, `item.price` |
-| Comparaisons, booléens | `len(self.items) > 0` | `this.items.length > 0` |
+| Pattern | Syntaxe Python | Effet | Équivalent JS généré |
+|---|---|---|---|
+| **set** | `mutations.set('field')` | Assigne une valeur à un champ | `this.field = value` |
+| **reset** | `mutations.reset('field')` | Réinitialise à la valeur par défaut | `this.field = defaultValue` |
+| **toggle** | `mutations.toggle('field')` | Inverse un booléen | `this.field = !this.field` |
+| **increment** | `mutations.increment('field', by=1)` | Incrémente un nombre | `this.field += 1` |
+| **decrement** | `mutations.decrement('field', by=1)` | Décrémente un nombre | `this.field -= 1` |
+| **append** | `mutations.append('list_field')` | Ajoute un élément à une liste | `this.list_field.push(value)` |
+| **prepend** | `mutations.prepend('list_field')` | Ajoute au début d'une liste | `this.list_field.unshift(value)` |
+| **filter_out** | `mutations.filter_out('list_field', by='key')` | Supprime par clé | `this.list_field = this.list_field.filter(...)` |
+| **update_where** | `mutations.update_where('list_field', match='key', set='field')` | Met à jour un élément par clé | `this.list_field.find(...).field = value` |
+| **sort** | `mutations.sort('list_field', by='field', desc=False)` | Trie une liste | `this.list_field.sort(...)` |
+| **clear_all** | `mutations.clear_all()` | Réinitialise tout le store | Tous les champs à leur valeur par défaut |
+| **merge** | `mutations.merge('dict_field')` | Fusionne un dict dans un champ | `Object.assign(this.dict_field, value)` |
 
-| Interdit dans @mutation / @computed | Pourquoi | Alternative |
-|---|---|---|
-| `import`, accès à un modèle Django | Serveur uniquement | Utiliser `@action` |
-| `request`, `User.objects`, tout ORM | Serveur uniquement | Utiliser `@action` |
-| `try/except`, `raise` | Complexité de traduction | Gérer les erreurs dans `@action` |
-| `open()`, `print()`, I/O | N'a pas de sens côté client | Utiliser `@action` |
-| Regex, `datetime`, librairies | Pas de mapping JS fiable | Utiliser `@action` + renvoyer le résultat |
+#### Computed Patterns disponibles
 
-**Erreur claire à la compilation** : si un `@mutation` ou `@computed` contient du code non-traduisible, le compilateur émet une erreur **précise** au démarrage :
+| Pattern | Syntaxe Python | Effet | Équivalent JS |
+|---|---|---|---|
+| **sum** | `computed.sum('list', 'field')` | Somme d'un champ sur une liste | `this.list.reduce((s, i) => s + i.field, 0)` |
+| **sum (expression)** | `computed.sum('list', 'price * qty')` | Somme d'une expression | `this.list.reduce((s, i) => s + i.price * i.qty, 0)` |
+| **count** | `computed.count('list')` | Nombre d'éléments | `this.list.length` |
+| **count_where** | `computed.count_where('list', 'active == True')` | Comptage conditionnel | `this.list.filter(i => i.active).length` |
+| **min / max** | `computed.min('list', 'price')` | Min/max d'un champ | `Math.min(...this.list.map(i => i.price))` |
+| **any / all** | `computed.any('list', 'active')` | Test booléen | `this.list.some(i => i.active)` |
+| **expr** | `computed.expr('len(items) > 0')` | Expression simple | `this.items.length > 0` |
+| **format** | `computed.format('{total} {currency}')` | Formatage de string | `` `${this.total} ${this.currency}` `` |
 
-```
-ERROR in stores/cart.py:
-  @mutation add_item (line 18) uses 'Product.objects.get()' which requires server access.
-  → Move this logic to an @action in actions/cart.py and call store_update() to sync the state.
-```
+Le langage d'expression dans `computed.expr()` et les conditions (`count_where`, `any`) supporte un **micro-DSL arithmétique** : accès aux champs (`field`, `item.sub`), opérateurs (`+`, `-`, `*`, `/`, `==`, `!=`, `>`, `<`, `>=`, `<=`, `and`, `or`, `not`), et littéraux (`True`, `False`, `None`, nombres, strings). Ce micro-DSL est parsé par un parser simple (pas un AST Python complet) et a des implémentations jumelles Python/JS.
 
-Le message dit exactement **quoi faire** — pas de warning silencieux, pas de reclassification automatique.
+#### Pourquoi les Mutation Patterns éliminent le risque de transpilation
 
-**Pourquoi cette approche et pas la transpilation ?**
-
-| Approche transpilation (rejetée) | Approche déclarative (retenue) |
+| Risque identifié | Comment les Mutation Patterns le résolvent |
 |---|---|
-| Frontière client/serveur floue | Frontière explicite : `@mutation` = client, `@action` = serveur |
-| Messages d'erreur cryptiques quand le code n'est pas transpilable | Erreurs claires à la compilation avec suggestion de correction |
-| Le développeur ne sait pas ce qui s'exécute où | Le développeur sait toujours : mutations = client, actions = serveur |
-| Sous-ensemble Python imprévisible | Sous-ensemble minimal et documenté (assignations + filtres + arithmétique) |
-| Risque de divergence comportementale Python/JS | Traductions triviales, pas de divergence possible |
+| **Divergence Python/JS** (flottants, None vs null) | Chaque pattern a une implémentation native Python ET JS, testée unitairement dans les deux langages |
+| **Sous-ensemble Python imprévisible** | Pas de sous-ensemble — un ensemble fini d'opérations documentées |
+| **Messages d'erreur cryptiques** | Si le développeur a besoin d'une opération non-listée, le message est clair : "utiliser `@action`" |
+| **Transpileur AST à construire** | Aucun transpileur nécessaire — les patterns sont des fonctions pré-construites |
+| **Edge cases non couverts** | Les patterns couvrent ~95% des mutations de stores courantes. Les 5% restants passent par `@action` (serveur) |
+
+#### Cas avancés : au-delà des patterns
+
+Si un pattern n'existe pas pour une mutation complexe, **utiliser une server action** :
+
+```python
+# Cette logique ne peut pas être un pattern client → c'est une action serveur
+@action
+def apply_discount(request, code: str):
+    discount = Discount.objects.get(code=code)  # Accès DB
+    cart = get_store(request, 'cart')
+    for item in cart.items:
+        if discount.applies_to(item['product_id']):  # Logique métier
+            item['price'] *= (1 - discount.percentage / 100)
+    return store_update('cart', cart)
+```
 
 **Utilisation dans les templates** (inchangé) :
 
 ```html
 <div x-store="cart">
-    <!-- Mutation locale (instantanée, côté client) -->
+    <!-- Mutations locales (instantanées, côté client) -->
     <button @click="$store.cart.remove_item({{ item.product_id }})">Supprimer</button>
     <button @click="$store.cart.clear()">Vider</button>
+    <button @click="$store.cart.set_currency('EUR')">EUR</button>
 
-    <!-- Action serveur (appel RPC, met à jour le store via la réponse) -->
+    <!-- Action serveur (appel RPC) -->
     <button x-action="cart.add_to_cart" x-params='{"product_id": {{ product.id }}}'>Ajouter</button>
 
     <span x-text="$store.cart.count">0</span> articles —
     <span x-text="$store.cart.total">0</span> {{ currency }}
 </div>
 ```
-
-La distinction est claire dans le template aussi : `@click="$store..."` = mutation locale instantanée, `x-action="..."` = appel serveur.
 
 #### 12.4.2 Mécanisme de propagation serveur → client
 
