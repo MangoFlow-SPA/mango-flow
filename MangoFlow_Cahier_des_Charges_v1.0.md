@@ -164,19 +164,88 @@ MangoFlow est composé de cinq couches principales qui interagissent de manière
 | Linting | Ruff + djhtml | Python + templates |
 | CI/CD | GitHub Actions templates | Inclus au scaffolding |
 
-#### 2.4.1 Compatibilité Django et plan de fallback
+#### 2.4.1 Compatibilité Django et stratégie d'isolation
 
-MangoFlow cible **Django 6.0+** comme version recommandée pour bénéficier de toutes les fonctionnalités (ContentSecurityPolicyMiddleware natif, Tasks Framework intégré). Cependant, le framework reste compatible avec **Django 5.1+** grâce à des fallbacks :
+MangoFlow cible **Django 5.1+** comme version minimale et **Django 6.0+** comme version recommandée.
 
-| Fonctionnalité Django 6.0 | Fallback Django 5.x |
-|---|---|
-| `ContentSecurityPolicyMiddleware` | `django-csp` (package tiers, activé automatiquement) |
-| Django Tasks Framework | `django-tasks` backport (package tiers, même API) |
-| ORM async amélioré | ORM async Django 5.x (fonctionnel mais moins optimisé) |
+**Principe architectural** : MangoFlow ne dépend **jamais** directement d'une API Django spécifique à une version. Toutes les interactions avec Django passent par une **couche d'abstraction interne** (`mangoflow.compat`) qui isole le code du framework des changements d'API Django :
 
-Le framework détecte la version de Django au démarrage et active les fallbacks nécessaires. La commande `mango check` avertit si la version Django est inférieure à 6.0 et liste les fallbacks actifs.
+```
+Code développeur → API MangoFlow (stable) → mangoflow.compat → Django (variable)
+```
 
-**Si les APIs de Django 6.0 changent avant la release** : MangoFlow abstrait les APIs Django derrière ses propres interfaces (`Config.Security.csp`, `@task`, etc.). Un changement d'API Django n'affecte que l'adaptateur interne, pas le code développeur.
+Le développeur n'interagit jamais avec `mangoflow.compat` — c'est une couche interne transparente.
+
+**Matrice de compatibilité** :
+
+| Fonctionnalité MangoFlow | Django 5.1 | Django 5.2 | Django 6.0+ |
+|---|---|---|---|
+| Routing, templates, composants, actions | Oui | Oui | Oui |
+| ORM, modèles, migrations | Oui | Oui | Oui |
+| Auth, sessions, admin | Oui | Oui | Oui |
+| CSP (Content Security Policy) | Via `django-csp` (auto) | Via `django-csp` (auto) | Natif (`ContentSecurityPolicyMiddleware`) |
+| Tasks Framework | Via `django-tasks` backport (auto) | Via `django-tasks` backport (auto) | Natif |
+| ORM async | Partiel | Amélioré | Complet |
+| Composite primary keys | Non | Oui | Oui |
+
+**Couche `mangoflow.compat` — fonctionnement** :
+
+```python
+# mangoflow/compat/csp.py (exemple interne — pas exposé au développeur)
+import django
+
+if django.VERSION >= (6, 0):
+    from django.middleware.csp import ContentSecurityPolicyMiddleware
+else:
+    try:
+        from csp.middleware import CSPMiddleware as ContentSecurityPolicyMiddleware
+    except ImportError:
+        raise ImportError(
+            "Django < 6.0 requires 'django-csp' for CSP support. "
+            "Install it with: pip install django-csp"
+        )
+```
+
+Le framework détecte la version de Django au démarrage et sélectionne l'implémentation appropriée. Le développeur voit uniquement :
+
+```python
+# app.config.py — identique quelle que soit la version Django
+config = Config(
+    security=Config.Security(
+        csp=Config.CSP(
+            default_src=["'self'"],
+            script_src=["'self'", "'nonce'"],
+        ),
+    ),
+)
+```
+
+**Dépendances auto-installées par version** :
+
+Le `pyproject.toml` de MangoFlow déclare des dépendances conditionnelles :
+
+```toml
+[project]
+dependencies = [
+    "django>=5.1",
+]
+
+[project.optional-dependencies]
+django5 = [
+    "django-csp>=4.0",        # CSP pour Django < 6.0
+    "django-tasks>=0.5",       # Tasks backport pour Django < 6.0
+]
+```
+
+La commande `pip install mangoflow` installe automatiquement les fallbacks nécessaires selon la version de Django détectée. La commande `mango check` vérifie que tous les packages de compatibilité sont présents.
+
+**Si Django 6.0 change ses APIs avant la release** :
+
+1. L'impact est confiné à `mangoflow.compat` — le code développeur n'est pas affecté
+2. Les tests CI de MangoFlow tournent sur Django 5.1, 5.2 et la branche `main` de Django (nightly) pour détecter les changements en amont
+3. MangoFlow suit le calendrier de release Django avec un délai maximum de 2 semaines entre la sortie d'une version Django et le support MangoFlow
+
+**Recommandation** : développer MangoFlow initialement contre **Django 5.2** (version LTS stable) avec la couche `compat` prête pour Django 6.0. Quand Django 6.0 sort, activer les implémentations natives et déprécier les fallbacks.
 
 ---
 
@@ -1418,6 +1487,85 @@ Le contexte retourné par `@page_context` est fusionné avec le contexte des `{%
 
 **Accès complet à l'API Django** : dans une vue co-localisée, le développeur a accès à tout Django (ORM complet, Q objects, Subquery, raw SQL, services externes, etc.). C'est l'équivalent de `get_context_data()` des class-based views Django.
 
+#### 8.3.7 Gestion du couplage données/template dans `{% query %}`
+
+Le tag `{% query %}` couple la couche de présentation (template) à la couche de données (modèle ORM). Ce couplage est un choix délibéré pour les cas simples, mais il nécessite des garde-fous pour rester maintenable à l'échelle.
+
+**Le problème** : si un modèle est renommé ou restructuré (`Post` → `Article`, `title` → `headline`), les `{% query %}` dans tous les templates doivent être mis à jour.
+
+**Solution 1 — Validation à la compilation** : le compilateur vérifie à chaque démarrage que tous les modèles et champs référencés dans les `{% query %}` existent. Un renommage de modèle ou de champ est détecté **immédiatement** avec une erreur explicite :
+
+```
+ERROR in pages/blog/index.html:5
+  {% query 'posts' from='blog.Post' filter='title__icontains=search' %}
+  Field 'title' does not exist on model 'Article' (renamed from 'Post'?)
+  → Did you mean 'headline'?
+```
+
+Le serveur dev refuse de démarrer tant que les références cassées ne sont pas corrigées.
+
+**Solution 2 — Commande `mango refactor`** : un outil de refactoring automatique pour les renommages :
+
+```bash
+# Renommer un modèle dans tout le projet (models, templates, actions, stores)
+mango refactor model blog.Post --rename blog.Article
+
+# Renommer un champ
+mango refactor field blog.Article.title --rename headline
+
+# Dry run (affiche les changements sans les appliquer)
+mango refactor field blog.Article.title --rename headline --dry-run
+```
+
+La commande met à jour automatiquement :
+- Les `{% query %}` dans les templates
+- Les `{% model_form %}` dans les formulaires
+- Les actions Python qui référencent le modèle
+- Les stores qui utilisent le modèle
+- Les fixtures et les tests
+
+**Solution 3 — Aliases de modèles** : pour les projets matures où les modèles sont stables mais les templates doivent être découplés :
+
+```python
+# app.config.py
+config = Config(
+    templates=Config.Templates(
+        query_aliases={
+            'posts': 'blog.Article',          # {% query 'x' from='posts' %} → blog.Article
+            'published_posts': 'blog.Article.published_set',  # Manager custom
+        },
+    ),
+)
+```
+
+Les aliases agissent comme une couche d'indirection : si le modèle change, seul l'alias dans `app.config.py` doit être mis à jour, pas les templates.
+
+**Solution 4 — Recommandation architecturale : la règle des 3 queries** :
+
+> **Si une page a plus de 3 `{% query %}` ou que les filtres deviennent complexes, migrer vers une vue co-localisée.**
+
+```django
+{# ✅ Bon : 1-2 queries simples dans le template #}
+{% query 'posts' from='blog.Post' filter='published=True' order='-created_at' limit=10 %}
+{% query 'categories' from='blog.Category' %}
+
+{# ❌ Mauvais : trop de queries, filtres complexes → utiliser une vue co-localisée #}
+{% query 'posts' from='blog.Post' filter='published=True,author__is_staff=True' annotate='score=Count(likes)+Count(comments)*2' order='-score' %}
+{% query 'trending' from='blog.Post' filter='created_at__gte=last_week' annotate='views=Sum(pageviews)' limit=5 %}
+{% query 'related' from='blog.Post' filter='tags__in=post.tags.all' exclude='id=post.id' limit=3 %}
+{% query 'author_stats' from='blog.Post' filter='author=post.author' annotate='total=Count(id),avg_likes=Avg(like_count)' %}
+```
+
+La commande `mango check` émet un **warning** quand une page dépasse 3 `{% query %}` pour encourager la migration vers `@page_context`.
+
+**Comparaison des approches** :
+
+| Complexité de la page | Approche recommandée | Couplage | Testabilité |
+|---|---|---|---|
+| Simple (liste, détail) | `{% query %}` dans le template | Modéré — détecté à la compilation | Template + `mango check` |
+| Moyenne (filtres, agrégations) | Vue co-localisée `@page_context` | Faible — logique en Python | Tests unitaires Python |
+| Complexe (multi-sources, APIs) | Vue co-localisée + services | Aucun — pure séparation | Tests unitaires Python |
+
 ### 8.4 Système de composants
 
 Les composants sont des fichiers HTML dans `components/` avec props typées, styles scopés et slots :
@@ -2369,82 +2517,126 @@ class OnlineStore:
 
 ### 12.4 Architecture technique des stores
 
-#### 12.4.1 Génération JavaScript (Code Generation)
+#### 12.4.1 Architecture des stores : Déclaratif + Actions
 
-Les stores Python ne sont **pas transpilés** dynamiquement. Le framework utilise une approche de **code generation au build** :
+Les stores MangoFlow adoptent un modèle **déclaratif** : le Python définit le **schéma** (state, computed, mutations simples) et la **logique métier** reste dans les server actions. Il n'y a **pas de transpilation de Python arbitraire en JavaScript**. Cette séparation claire élimine toute ambiguïté sur ce qui s'exécute où.
 
-**Au démarrage du serveur (et à chaque modification en dev)**, le `StoreCompiler` analyse les classes `@store` et génère un fichier JavaScript correspondant pour chaque store :
+**Principe fondamental** : le store Python est une **déclaration d'intention**, pas du code exécuté côté client. Le framework génère le JavaScript côté client à partir de cette déclaration.
 
 ```python
-# stores/cart.py (Python — source de vérité)
+# stores/cart.py (Python — déclaration du store)
 @store
 @persist
 class CartStore:
+    # ── State : les propriétés avec leurs valeurs par défaut ──
     items: list[dict] = []
+    currency: str = 'XOF'
 
+    # ── Computed : expressions déclaratives (recalculées automatiquement) ──
     @computed
     def total(self) -> float:
         return sum(item['price'] * item['quantity'] for item in self.items)
 
-    def add_item(self, product_id: int, quantity: int = 1):
-        ...
+    @computed
+    def count(self) -> int:
+        return sum(item['quantity'] for item in self.items)
 
+    # ── Mutations : opérations simples sur le state (exécutées côté client) ──
+    @mutation
     def remove_item(self, product_id: int):
         self.items = [i for i in self.items if i['product_id'] != product_id]
-```
 
-```javascript
-// dist/stores/cart.js (Généré automatiquement — ne pas modifier)
-export const CartStore = createStore('cart', {
-  state: { items: [] },
-  computed: {
-    total() { return this.items.reduce((sum, item) => sum + item.price * item.quantity, 0); },
-    count() { return this.items.reduce((sum, item) => sum + item.quantity, 0); },
-  },
-  actions: {
-    // Méthodes simples (logique pure sur le state) : exécutées côté client
-    remove_item(product_id) { this.items = this.items.filter(i => i.product_id !== product_id); },
-    clear() { this.items = []; },
-    // Méthodes complexes (accès BDD, services) : déléguées au serveur via action RPC
-    add_item(product_id, quantity = 1) { return this.$serverAction('cart.add_item', { product_id, quantity }); },
-  },
-  persist: true,
-});
-```
-
-**Règle de classification des méthodes** :
-
-| Catégorie | Exécution | Critère de détection |
-|---|---|---|
-| **Client-only** | JavaScript côté client | La méthode ne contient que des opérations sur `self.` (mutations du state) sans import de modèles Django, sans `request`, sans appel DB |
-| **Server-delegated** | Appel RPC vers le serveur | La méthode utilise l'ORM Django, `request`, des services externes, ou est explicitement marquée `@server` |
-
-Le développeur peut forcer la classification :
-
-```python
-@store
-class CartStore:
-    @server  # Force l'exécution côté serveur même si la logique semble simple
-    def add_item(self, product_id: int, quantity: int = 1):
-        product = Product.objects.get(id=product_id)  # Accès DB = serveur obligatoire
-        self.items.append({'product_id': product.id, 'price': float(product.price), 'quantity': quantity})
-
-    @client  # Force l'exécution côté client (erreur si la méthode utilise l'ORM)
+    @mutation
     def clear(self):
         self.items = []
+
+    @mutation
+    def set_currency(self, currency: str):
+        self.currency = currency
 ```
 
-**Sous-ensemble Python supporté pour les méthodes client** :
+```python
+# actions/cart.py (logique métier — exécutée côté serveur)
+@action
+def add_to_cart(request, product_id: int, quantity: int = 1):
+    product = Product.objects.get(id=product_id)
+    cart = get_store(request, 'cart')
+    cart.items.append({
+        'product_id': product.id,
+        'name': product.name,
+        'price': float(product.price),
+        'quantity': quantity,
+    })
+    return store_update('cart', cart)  # Renvoie le delta au client
+```
 
-Les méthodes classifiées comme client-only ne supportent qu'un sous-ensemble de Python traduisible en JavaScript :
-- Opérations sur les types primitifs (`int`, `float`, `str`, `bool`, `list`, `dict`)
-- List comprehensions simples : `[x for x in items if condition]`
-- Opérations mathématiques, comparaisons, opérateurs logiques
-- `sum()`, `len()`, `min()`, `max()`, `abs()`, `round()`
-- `str.upper()`, `str.lower()`, `str.strip()`, `str.split()`
-- Pas de : classes, imports, exceptions, I/O, regex (ces méthodes doivent être `@server`)
+**Trois types de membres, clairement séparés** :
 
-Si le compilateur ne peut pas traduire une méthode, il émet un **warning en dev** et la reclassifie automatiquement comme `@server`.
+| Type | Décorateur | Où ça s'exécute | Ce que ça peut faire |
+|---|---|---|---|
+| **State** | (propriétés typées) | Client (JS) | Déclarer les données et leurs types |
+| **Computed** | `@computed` | Client (JS) | Expressions de calcul sur le state — traduites automatiquement |
+| **Mutation** | `@mutation` | Client (JS) | Assignations simples sur `self.*` — traduites automatiquement |
+| **Logique métier** | `@action` dans `actions/` | Serveur (Python) | ORM, services, validations, tout Python |
+
+**Ce qui est traduit en JavaScript (mutations et computed)** :
+
+Les mutations et computed ne supportent qu'un **sous-ensemble réduit et prévisible** de Python :
+
+| Autorisé | Exemple | Traduction JS |
+|---|---|---|
+| Assignation directe | `self.items = []` | `this.items = []` |
+| Filtrage de liste | `self.items = [i for i in self.items if i['id'] != id]` | `this.items = this.items.filter(i => i.id !== id)` |
+| Append | `self.items.append(x)` | `this.items.push(x)` |
+| Opérations arithmétiques | `sum(i['price'] for i in self.items)` | `this.items.reduce((s, i) => s + i.price, 0)` |
+| Accès aux propriétés | `self.count`, `item['price']` | `this.count`, `item.price` |
+| Comparaisons, booléens | `len(self.items) > 0` | `this.items.length > 0` |
+
+| Interdit dans @mutation / @computed | Pourquoi | Alternative |
+|---|---|---|
+| `import`, accès à un modèle Django | Serveur uniquement | Utiliser `@action` |
+| `request`, `User.objects`, tout ORM | Serveur uniquement | Utiliser `@action` |
+| `try/except`, `raise` | Complexité de traduction | Gérer les erreurs dans `@action` |
+| `open()`, `print()`, I/O | N'a pas de sens côté client | Utiliser `@action` |
+| Regex, `datetime`, librairies | Pas de mapping JS fiable | Utiliser `@action` + renvoyer le résultat |
+
+**Erreur claire à la compilation** : si un `@mutation` ou `@computed` contient du code non-traduisible, le compilateur émet une erreur **précise** au démarrage :
+
+```
+ERROR in stores/cart.py:
+  @mutation add_item (line 18) uses 'Product.objects.get()' which requires server access.
+  → Move this logic to an @action in actions/cart.py and call store_update() to sync the state.
+```
+
+Le message dit exactement **quoi faire** — pas de warning silencieux, pas de reclassification automatique.
+
+**Pourquoi cette approche et pas la transpilation ?**
+
+| Approche transpilation (rejetée) | Approche déclarative (retenue) |
+|---|---|
+| Frontière client/serveur floue | Frontière explicite : `@mutation` = client, `@action` = serveur |
+| Messages d'erreur cryptiques quand le code n'est pas transpilable | Erreurs claires à la compilation avec suggestion de correction |
+| Le développeur ne sait pas ce qui s'exécute où | Le développeur sait toujours : mutations = client, actions = serveur |
+| Sous-ensemble Python imprévisible | Sous-ensemble minimal et documenté (assignations + filtres + arithmétique) |
+| Risque de divergence comportementale Python/JS | Traductions triviales, pas de divergence possible |
+
+**Utilisation dans les templates** (inchangé) :
+
+```html
+<div x-store="cart">
+    <!-- Mutation locale (instantanée, côté client) -->
+    <button @click="$store.cart.remove_item({{ item.product_id }})">Supprimer</button>
+    <button @click="$store.cart.clear()">Vider</button>
+
+    <!-- Action serveur (appel RPC, met à jour le store via la réponse) -->
+    <button x-action="cart.add_to_cart" x-params='{"product_id": {{ product.id }}}'>Ajouter</button>
+
+    <span x-text="$store.cart.count">0</span> articles —
+    <span x-text="$store.cart.total">0</span> {{ currency }}
+</div>
+```
+
+La distinction est claire dans le template aussi : `@click="$store..."` = mutation locale instantanée, `x-action="..."` = appel serveur.
 
 #### 12.4.2 Mécanisme de propagation serveur → client
 
