@@ -153,99 +153,61 @@ MangoFlow est composé de cinq couches principales qui interagissent de manière
 |---|---|---|
 | Package Python | pyproject.toml + PyPI | Standard moderne Python |
 | CLI | Typer + Rich | CLI typée avec UX riche |
-| Serveur | Django 5.1+ (6.0+ recommandé) | Maturité, ORM, écosystème |
+| Serveur | Django 5.2+ (LTS) | Maturité, ORM, écosystème |
 | Template Compiler | Extension Django Template Engine | Compatibilité totale |
 | Client Runtime | TypeScript → JS vanilla | Typage + bundle léger |
 | Build System | Vite 6+ | HMR rapide, code splitting |
 | CSS | Tailwind CSS (défaut) / Vanilla / Sass | Choix au scaffolding |
 | Temps réel | Django Channels + WebSocket | Intégration Django native |
-| Tâches async | Django Tasks Framework (6.0+) ou django-tasks backport (5.x) | Natif Django 6.0, backport disponible |
+| Tâches async | django-tasks (backport) | Compatible Django 5.2+, prêt pour intégration native future |
 | Tests | pytest + Playwright | Unit + E2E |
 | Linting | Ruff + djhtml | Python + templates |
 | CI/CD | GitHub Actions templates | Inclus au scaffolding |
 
-#### 2.4.1 Compatibilité Django et stratégie d'isolation
+#### 2.4.1 Compatibilité Django
 
-MangoFlow cible **Django 5.1+** comme version minimale et **Django 6.0+** comme version recommandée.
+MangoFlow est développé et testé contre **Django 5.2 LTS** — la version stable Long Term Support actuelle.
 
-**Principe architectural** : MangoFlow ne dépend **jamais** directement d'une API Django spécifique à une version. Toutes les interactions avec Django passent par une **couche d'abstraction interne** (`mangoflow.compat`) qui isole le code du framework des changements d'API Django :
+**Version minimale** : Django 5.2+
+**Version recommandée** : Django 5.2 LTS (support de sécurité jusqu'en avril 2028)
+
+**Principe architectural** : MangoFlow ne dépend **jamais** directement d'une API spécifique à une version de Django. Les interactions sensibles passent par une **couche d'abstraction interne** (`mangoflow.compat`) qui isole le framework des évolutions de l'API Django :
 
 ```
-Code développeur → API MangoFlow (stable) → mangoflow.compat → Django (variable)
+Code développeur → API MangoFlow (stable) → mangoflow.compat → Django 5.2+
 ```
 
 Le développeur n'interagit jamais avec `mangoflow.compat` — c'est une couche interne transparente.
 
-**Matrice de compatibilité** :
+**Fonctionnalités requises et leur source** :
 
-| Fonctionnalité MangoFlow | Django 5.1 | Django 5.2 | Django 6.0+ |
-|---|---|---|---|
-| Routing, templates, composants, actions | Oui | Oui | Oui |
-| ORM, modèles, migrations | Oui | Oui | Oui |
-| Auth, sessions, admin | Oui | Oui | Oui |
-| CSP (Content Security Policy) | Via `django-csp` (auto) | Via `django-csp` (auto) | Natif (`ContentSecurityPolicyMiddleware`) |
-| Tasks Framework | Via `django-tasks` backport (auto) | Via `django-tasks` backport (auto) | Natif |
-| ORM async | Partiel | Amélioré | Complet |
-| Composite primary keys | Non | Oui | Oui |
+| Fonctionnalité | Source | Package |
+|---|---|---|
+| ORM, modèles, migrations | Django 5.2 natif | — |
+| Auth, sessions, admin | Django 5.2 natif | — |
+| ORM async | Django 5.2 natif | — |
+| Composite primary keys | Django 5.2 natif | — |
+| Content Security Policy (CSP) | Package tiers | `django-csp>=4.0` (installé automatiquement) |
+| Tasks Framework (tâches async) | Package tiers | `django-tasks>=0.5` (installé automatiquement) |
 
-**Couche `mangoflow.compat` — fonctionnement** :
-
-```python
-# mangoflow/compat/csp.py (exemple interne — pas exposé au développeur)
-import django
-
-if django.VERSION >= (6, 0):
-    from django.middleware.csp import ContentSecurityPolicyMiddleware
-else:
-    try:
-        from csp.middleware import CSPMiddleware as ContentSecurityPolicyMiddleware
-    except ImportError:
-        raise ImportError(
-            "Django < 6.0 requires 'django-csp' for CSP support. "
-            "Install it with: pip install django-csp"
-        )
-```
-
-Le framework détecte la version de Django au démarrage et sélectionne l'implémentation appropriée. Le développeur voit uniquement :
-
-```python
-# app.config.py — identique quelle que soit la version Django
-config = Config(
-    security=Config.Security(
-        csp=Config.CSP(
-            default_src=["'self'"],
-            script_src=["'self'", "'nonce'"],
-        ),
-    ),
-)
-```
-
-**Dépendances auto-installées par version** :
-
-Le `pyproject.toml` de MangoFlow déclare des dépendances conditionnelles :
+**Dépendances déclarées dans `pyproject.toml`** :
 
 ```toml
 [project]
 dependencies = [
-    "django>=5.1",
-]
-
-[project.optional-dependencies]
-django5 = [
-    "django-csp>=4.0",        # CSP pour Django < 6.0
-    "django-tasks>=0.5",       # Tasks backport pour Django < 6.0
+    "django>=5.2,<6.0",
+    "django-csp>=4.0",
+    "django-tasks>=0.5",
 ]
 ```
 
-La commande `pip install mangoflow` installe automatiquement les fallbacks nécessaires selon la version de Django détectée. La commande `mango check` vérifie que tous les packages de compatibilité sont présents.
+**Quand Django 6.0 sortira** : la couche `mangoflow.compat` sera mise à jour pour utiliser les APIs natives (CSP middleware intégré, Tasks Framework intégré) et les packages tiers deviendront optionnels. Le code développeur ne changera pas — l'API MangoFlow reste identique.
 
-**Si Django 6.0 change ses APIs avant la release** :
+**Tests CI** : la suite de tests MangoFlow tourne sur :
+- Django 5.2 (LTS, cible principale)
+- Branche `main` de Django (nightly, détection anticipée des breaking changes)
 
-1. L'impact est confiné à `mangoflow.compat` — le code développeur n'est pas affecté
-2. Les tests CI de MangoFlow tournent sur Django 5.1, 5.2 et la branche `main` de Django (nightly) pour détecter les changements en amont
-3. MangoFlow suit le calendrier de release Django avec un délai maximum de 2 semaines entre la sortie d'une version Django et le support MangoFlow
-
-**Recommandation** : développer MangoFlow initialement contre **Django 5.2** (version LTS stable) avec la couche `compat` prête pour Django 6.0. Quand Django 6.0 sort, activer les implémentations natives et déprécier les fallbacks.
+MangoFlow suit le calendrier de release Django avec un délai maximum de 2 semaines entre la sortie d'une nouvelle version Django et le support MangoFlow.
 
 ---
 
@@ -2842,7 +2804,7 @@ Le middleware X-Frame-Options est activé par défaut (DENY). Configurable dans 
 
 #### 14.1.4 Content Security Policy (CSP)
 
-Support natif de Django 6.0 CSP via `ContentSecurityPolicyMiddleware`. Le nonce est automatiquement injecté dans les scripts inline du runtime.
+CSP géré via `django-csp` (compatible Django 5.2+). Le nonce est automatiquement injecté dans les scripts inline du runtime. Quand Django intégrera nativement le CSP middleware, MangoFlow basculera automatiquement via la couche `mangoflow.compat`.
 
 #### 14.1.5 CORS
 
@@ -3028,7 +2990,7 @@ MangoFlow active par défaut les middlewares Django standard et ajoute des middl
 | CSRFMiddleware | Oui | Protection CSRF |
 | AuthenticationMiddleware | Oui | Identification utilisateur |
 | MessageMiddleware | Oui | Messages flash |
-| ContentSecurityPolicyMiddleware | Oui | CSP (Django 6.0) |
+| ContentSecurityPolicyMiddleware | Oui | CSP (via django-csp) |
 | SPAMiddleware | Oui | Détection SPA, rendu fragment |
 | CompressionMiddleware | Oui | GZip/Brotli automatique |
 | CORSMiddleware | Si API | CORS pour les routes API |
@@ -4053,7 +4015,7 @@ config = Config(
 
 ### 32.1 Django Tasks Framework
 
-MangoFlow intègre le nouveau Tasks Framework de Django 6.0 pour les tâches en arrière-plan :
+MangoFlow intègre le Tasks Framework via le package `django-tasks` (compatible Django 5.2+, futur natif Django) pour les tâches en arrière-plan :
 
 ```python
 from mangoflow import task
@@ -4389,7 +4351,7 @@ config = Config(
 )
 ```
 
-Le pooling utilise **Django 6.0 persistent connections** avec le backend `django.db.backends.postgresql` par défaut. Pour les déploiements nécessitant un pooler externe (PgBouncer, Pgpool), le pooling intégré peut être désactivé :
+Le pooling utilise les **persistent connections Django 5.2+** avec le backend `django.db.backends.postgresql` par défaut. Pour les déploiements nécessitant un pooler externe (PgBouncer, Pgpool), le pooling intégré peut être désactivé :
 
 ```python
 pool=Config.Database.Pool(enabled=False),  # Utilise PgBouncer externe
@@ -4768,7 +4730,7 @@ Le panneau DevTools intégré (voir Section 37.1) inclut un onglet **Diagnostic*
 
 ### 38.1 Vues asynchrones
 
-Django 6.0 supporte les vues async nativement. MangoFlow les intègre de manière transparente :
+Django 5.2 supporte les vues async nativement. MangoFlow les intègre de manière transparente :
 
 ```python
 # actions/external.py

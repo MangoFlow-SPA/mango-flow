@@ -118,7 +118,7 @@
 - [x] **3.1** Clarifier "Zero JavaScript Required" vs le fait que les expressions `x-*` sont du JavaScript inline — *Corrigé en section 1.2 ("Zero JavaScript Files") et 8.5.1*
 - [x] **3.2** Revoir les claims de "Progressive Enhancement" — documenter honnêtement ce qui fonctionne et ce qui ne fonctionne pas sans JS — *Corrigé en sections 1.2 et 11.6 (tableau détaillé avec/sans JS)*
 - [x] **3.3** Revoir l'objectif de 15 KB gzippé pour le runtime — soit augmenter le budget, soit réduire le scope, soit justifier avec un plan technique détaillé — *Corrigé en sections 11.1 et 11.2 (budget révisé à ~22 KB, tree-shaking par page, justification technique)*
-- [x] **3.4** Adresser la dépendance à Django 6.0 (version non publiée) — plan de fallback si les APIs changent — *Corrigé en section 2.4.1 (compatibilité Django 5.1+, fallbacks documentés)*
+- [x] **3.4** Adresser la dépendance à Django 6.0 (version non publiée) — plan de fallback si les APIs changent — *Corrigé en section 2.4.1 (cible Django 5.2 LTS, couche mangoflow.compat, packages tiers pour CSP et Tasks)*
 - [x] **3.5** Fusionner ou différencier clairement `__guard.py` et `__middleware.py` avec des cas d'usage distincts — *Corrigé en section 4.2 (tableau comparatif, exemples, équivalents Django)*
 - [x] **3.6** Clarifier l'emplacement du code admin (dans `models/` ? dans `admin.py` séparé ? auto-généré ?) — *Corrigé en section 21.3 (deux options documentées, auto-découverte)*
 - [x] **3.7** Différencier clairement les routes API (`pages/api/`) et les server actions (`actions/`) — quand utiliser l'un vs l'autre — *Ajouté en section 7.5.4 (tableau comparatif)*
