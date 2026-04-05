@@ -64,6 +64,434 @@
 
 ---
 
+## Suivi d'implémentation
+
+> Statut de chaque fonctionnalité du framework. Mettre à jour au fil du développement.
+
+**Légende :**
+`[ ]` Non démarré | `[~]` En cours | `[x]` Implémenté | `[T]` Testé | `[—]` Reporté
+
+### Phase 1 — Fondations (Semaines 1-8)
+
+#### CLI (Section 3)
+- [ ] `mango create` — scaffolding interactif (DB, CSS, auth, realtime)
+- [ ] `mango dev` — serveur de développement unifié (Django + Vite + watcher)
+- [ ] `mango build` — build de production (Vite + collectstatic + manifest)
+- [ ] `mango check` — vérifications MangoFlow + Django system checks
+- [ ] `mango routes` — affichage des routes avec noms, params, guards
+- [ ] `mango shell` — shell Python interactif (IPython si disponible)
+- [ ] `mango manage <cmd>` — proxy vers manage.py
+
+#### Configuration (Section 5)
+- [ ] `app.config.py` — fichier de configuration unique et typé
+- [ ] Chargement `.env` automatique avec multi-environnements (`.env.development`, `.env.production`, `.env.local`)
+- [ ] Génération interne du `settings.py` Django depuis `app.config.py`
+- [ ] `django_settings` — accès à la configuration Django brute
+- [ ] `secret_key='auto'` — génération, stockage `.mango/secret_key`, refus en production
+
+#### File-based Routing (Section 7)
+- [ ] Scan de `pages/` et génération des URL patterns Django
+- [ ] Routes statiques (`about.html` → `/about`)
+- [ ] Paramètres dynamiques typés (`[slug]`, `[id]`, `[uuid]`, `[...path]`)
+- [ ] Résolution des conflits de routes (priorité statique > int > slug > str > catch-all)
+- [ ] Détection des doublons (`about.html` vs `about/index.html`) — erreur compilation
+- [ ] Noms de routes automatiques et `reverse()` (section 7.7)
+- [ ] Type-safe routing — helpers Python typés + tag `{% route %}` (section 7.7.1)
+- [ ] Routes groupées `(nom)/` — layout partagé sans préfixe URL
+- [ ] `extra_urlpatterns` — coexistence avec les routes Django classiques
+
+#### Layouts et fichiers spéciaux (Sections 4, 7.3)
+- [ ] `__layout.html` — layouts imbriqués avec cascade
+- [ ] `{% page %}` — point d'insertion de la page enfant
+- [ ] `__error.html` — pages d'erreur contextuelles (404, 403, 500)
+- [ ] `__loading.html` — skeleton loaders pendant le chargement SPA
+- [ ] `__guard.py` — protection de routes (contrôle d'accès)
+- [ ] `__middleware.py` — middleware de route (traitement requête/réponse)
+
+#### Template Compiler (Section 8.3)
+- [ ] `{% framework_head %}` / `{% framework_scripts %}` — injection runtime
+- [ ] `{% query %}` — data fetching déclaratif avec compilation en vue Django
+- [ ] Pipeline de compilation 4 étapes (parsing, validation, génération, optimisation)
+- [ ] Grammaire du langage d'expression (filter, annotate, order)
+- [ ] Résolution des valeurs dynamiques (littéraux, `url.*`, `request.*`, contexte)
+- [ ] Restrictions de sécurité (`query_hidden_fields`, lookups interdits)
+- [ ] `{% fetch %}` — appel d'action au rendu
+- [ ] Vues co-localisées `@page_context` — fallback Python (section 8.3.6)
+- [ ] `mango refactor` — renommage modèle/champ dans tout le projet (AST + parser)
+
+#### Optimisation des relations (Section 8.3.1 étape 4)
+- [ ] L1 — Détection directe (`{{ post.author.name }}` → `select_related`)
+- [ ] L2 — Détection dans les boucles (`{% for %}`)
+- [ ] Détection N+1 au runtime via monitoring
+- [ ] `mango optimize` — suggestions automatiques
+- [ ] Override manuel (`select_related=`, `prefetch_related=`, `auto_relations=False`)
+
+#### Client Runtime — SPARouter (Section 11.3)
+- [ ] Interception des liens internes (`<a href>`)
+- [ ] Fetch fragments avec header `X-MangoFlow-SPA: true`
+- [ ] Morphing DOM via idiomorph (section 11.3.1)
+- [ ] `data-mango-persist` / `data-mango-replace` — contrôle du morphing
+- [ ] History API (`pushState`, `popstate`, back/forward)
+- [ ] Restauration de la position de scroll (section 11.3.4)
+- [ ] Prefetching viewport / hover / none (section 11.4)
+- [ ] View Transitions API avec fallback CSS (section 11.5)
+
+#### Client Runtime — Reactive (Section 8.5)
+- [ ] Base petite-vue intégrée et adaptée (directives `v-*` → `x-*`)
+- [ ] `x-data`, `x-bind`, `x-show`, `x-if`, `x-for`, `x-text`, `x-html.trusted`
+- [ ] `x-on` / `@` — événements
+- [ ] `x-model` — two-way binding
+- [ ] `x-transition` — animations entrée/sortie
+- [ ] `x-ref` — référence à un élément
+- [ ] `x-init` — hook d'initialisation
+- [ ] Résolution des variables (scope local → parents → stores → magic)
+- [ ] Magic properties (`$el`, `$refs`, `$store`, `$event`, `$dispatch`, `$nextTick`, `$watch`, `$action`)
+- [ ] Sandbox JavaScript (fonctions interdites : `eval`, `fetch`, `document.*`)
+- [ ] Gestion des erreurs (error overlay dev, capture silencieuse prod)
+- [ ] Préservation état `x-data` au morphing DOM (règle du `id` stable)
+
+#### Intégration Vite (Section 2.4)
+- [ ] Serveur Vite en mode dev (HMR pour JS/CSS/templates)
+- [ ] Code splitting par route
+- [ ] Tree-shaking du runtime (modules inclus selon usage)
+- [ ] Hashing des noms de fichiers (cache busting)
+- [ ] `vite.config.ts` custom optionnel (section 37.6.1)
+
+### Phase 2 — Composants et Actions (Semaines 9-16)
+
+#### Système de composants (Section 8.4)
+- [ ] `{% component_def %}` / `{% end_component_def %}` — définition
+- [ ] `{% prop %}` — props typées (required, default, choices)
+- [ ] `{% slot %}` / `{% fill %}` — slots nommés et par défaut
+- [ ] `{% style scoped %}` — styles scopés (attribut `data-m-*`, section 18.3.1)
+- [ ] Sélecteur `:deep()` pour traverser le scope
+- [ ] `{% component 'name' %}` — utilisation avec props et slots
+- [ ] Composants récursifs (profondeur max configurable, section 8.4.1)
+- [ ] Auto-découverte dans `components/`
+
+#### Server Actions (Section 10)
+- [ ] `@action` — décorateur avec auto-découverte dans `actions/`
+- [ ] Protocole RPC — POST JSON vers `/_mango/action/<name>` (section 10.6.1)
+- [ ] Format de réponse (status, data, toast, redirect, fragment, store_updates)
+- [ ] Codes d'erreur HTTP (400, 401, 403, 404, 429, 500)
+- [ ] Validation automatique via type hints (str, int, float, bool, list, dict, Optional, Literal)
+- [ ] Upload de fichiers (multipart/form-data, chunked upload > 5 MB)
+- [ ] `@action(auth_required=True)` — authentification requise
+- [ ] `@action(rate_limit='10/m')` — rate limiting intégré
+- [ ] `@action(atomic=True)` — transaction DB par défaut (section 10.7.2)
+- [ ] Timeout configurable (30s défaut client, `@action(timeout=N)` serveur)
+- [ ] `x-action` — appel depuis les templates
+- [ ] `x-params` — paramètres inline
+- [ ] `x-confirm` — confirmation avant exécution
+- [ ] `x-loading` — texte pendant le chargement
+- [ ] `x-on:success` / `x-on:error` — callbacks
+- [ ] Optimistic updates (`x-optimistic`, confirmation, rollback) — section 10.6.3
+- [ ] `@action(public=True)` — action explicitement publique
+- [ ] `auth_required_default` config globale (section 10.8.1)
+
+#### Streaming de réponse (Section 10.9)
+- [ ] `@action(stream=True)` — streaming SSE
+- [ ] Messages typés (`stream.status`, `stream.progress`, `stream.html`, `stream.data`, `stream.done`, `stream.error`)
+- [ ] `x-on:stream:status`, `x-on:stream:html`, `x-on:stream:progress` — côté client
+- [ ] Reconnexion SSE (`Last-Event-ID`, reprise) — section 10.9.6
+
+#### Broadcast realtime des actions (Section 10.6.4)
+- [ ] `@action(realtime=True, channel='...')` — broadcast WebSocket
+- [ ] Sélection des destinataires (channel, global, user)
+
+#### Formulaires (Section 9)
+- [ ] `{% form 'action' %}` — formulaire lié à une action serveur
+- [ ] `{% field %}` — rendu automatique avec label, validation, erreurs inline
+- [ ] `{% submit %}` — bouton avec état de chargement
+- [ ] Token CSRF automatique
+- [ ] Soumission via fetch (sans rechargement)
+- [ ] `{% model_form %}` — formulaire auto-généré depuis un modèle Django
+- [ ] Mapping validation Python → JavaScript (section 9.7.1)
+- [ ] Validation async (debounced fetch, section 9.7.3)
+- [ ] Formsets dynamiques (ajout/suppression, management form, section 9.8)
+- [ ] Upload fichiers avec prévisualisation, drag & drop, progression
+- [ ] Widgets enrichis (rich_text, date_picker, autocomplete, tags_input, etc.)
+- [ ] Formulaires multi-étapes — wizard (section 9.9)
+- [ ] Wizard : gestion erreurs, reprise, persistance sessionStorage
+
+#### Guards de routes (Section 7.4)
+- [ ] `@guard` — décorateur avec retour `None` (ok) ou `redirect()` (refusé)
+- [ ] Cascade de guards (héritage parent → enfant)
+- [ ] Guards avec paramètres (`require_role(role='admin')`)
+
+#### Data fetching (Section 8.3)
+- [ ] Cache des `{% query %}` (explicite `cache=N`, invalidation par signals)
+- [ ] `invalidate_query_cache('Model')` — invalidation manuelle
+- [ ] Aliases de modèles (`query_aliases` dans config) — section 8.3.7
+- [ ] Règle des 3 queries (warning `mango check`)
+
+### Phase 3 — State et Realtime (Semaines 17-24)
+
+#### Stores (Section 12)
+- [ ] `@store` — déclaration avec state typé
+- [ ] Mutation Patterns (`mutations.set`, `.reset`, `.toggle`, `.increment`, `.append`, `.filter_out`, `.update_where`, `.sort`, `.clear_all`, `.merge`)
+- [ ] Computed Patterns (`computed.sum`, `.count`, `.count_where`, `.min`, `.max`, `.any`, `.all`, `.expr`, `.format`)
+- [ ] Micro-DSL pour `computed.expr()` (table de traduction Python ↔ JS)
+- [ ] `@persist` — persistance localStorage avec versioning et migration de schéma
+- [ ] `x-store` / `$store` — connexion dans les templates
+- [ ] Propagation serveur → client (réponse d'action, WebSocket, initialisation HTML)
+- [ ] `store_update()` — envoi du delta depuis les actions serveur
+- [ ] Stores serveur (`server=True`, broadcast via WebSocket)
+- [ ] Résolution de conflits (last_write_wins, merge, server_authoritative)
+
+#### WebSocket et Temps réel (Section 20)
+- [ ] Django Channels intégré
+- [ ] `@channel` — channels déclaratifs avec autorisation
+- [ ] `{% live_query %}` — abonnement temps réel aux changements
+- [ ] Autorisation des abonnements live query (section 20.3.0)
+- [ ] Détection de changements (signals + wrappers `mangoflow.db`)
+- [ ] Évaluation des filtres (rapide pour filtres simples, réévaluation pour complexes)
+- [ ] Reconnexion automatique (backoff exponentiel, replay buffer Redis)
+- [ ] `{% live_presence %}` — système de présence
+- [ ] Limites d'échelle configurables (max queries/client, max clients/channel, etc.)
+
+#### Prefetching avancé (Section 11.4)
+- [ ] Stratégie viewport (IntersectionObserver)
+- [ ] Stratégie hover (mouseover)
+- [ ] Stratégie none
+
+#### Cache (Section 16)
+- [ ] Backends : memory, redis, memcached, db, file, dummy
+- [ ] Cache automatique (composants, queries, réponses SPA)
+- [ ] Cache déclaratif (`cache=N` sur `{% query %}`, `{% component %}`, `@action`)
+- [ ] Cache multi-niveaux (L1 navigateur, L2 application, L3 BDD)
+- [ ] Cache Inspector DevTools (hit/miss temps réel, timeline, invalidation manuelle)
+- [ ] CLI `mango cache stats / list / clear` (section 16.5.2)
+- [ ] Logging des opérations de cache (section 16.5.3)
+
+### Phase 4 — Écosystème (Semaines 25-36)
+
+#### Authentification (Section 13)
+- [ ] Modèle utilisateur étendu (`AbstractUser`, email comme identifiant)
+- [ ] Pages pré-construites (login, register, logout, forgot/reset password, verify email)
+- [ ] Actions pré-construites (auth.login, auth.register, etc.)
+- [ ] Composants pré-construits (login_form, register_form, user_menu, avatar)
+- [ ] Guards pré-construits (require_auth, require_role, require_permission)
+- [ ] Providers OAuth (Google, GitHub, Facebook, Twitter/X, Apple, Microsoft, OIDC custom)
+- [ ] 2FA/MFA natif — TOTP, Email OTP, SMS OTP, WebAuthn/Passkeys (section 13.6)
+- [ ] Codes de récupération (10 codes hashés bcrypt)
+- [ ] Config SMS provider (Twilio, Vonage, OVH)
+- [ ] `require_mfa` guard
+- [ ] JWT (access token, refresh token, rotation, révocation, httpOnly cookies) — section 14.4
+
+#### Sécurité (Section 14)
+- [ ] CSRF automatique (formulaires + actions)
+- [ ] XSS (auto-escaping, sandbox `x-*`, DOMPurify sur `x-html.trusted`)
+- [ ] CSP via django-csp (nonce automatique dans les scripts)
+- [ ] CORS intégré
+- [ ] Rate limiting (backends cache/memory/redis, headers `X-RateLimit-*`)
+- [ ] Protection sérialisation (opt-in par champ, exclusion par défaut des champs sensibles)
+- [ ] Avertissements configuration dangereuse (`allowed_hosts=['*']`, `debug=True` en prod)
+- [ ] Clickjacking (X-Frame-Options DENY)
+- [ ] HTTPS redirect + HSTS en production
+
+#### Admin (Section 21)
+- [ ] Admin Django natif accessible à `/admin/`
+- [ ] Auto-découverte (`admin/` dédié ou `@admin.register` dans `models/`)
+- [ ] Thème moderne responsive
+- [ ] Dashboard avec widgets
+- [ ] Import/Export CSV/Excel
+- [ ] Audit log
+
+#### Tests (Section 22)
+- [ ] pytest comme runner par défaut
+- [ ] `ActionTestCase` — tests d'actions
+- [ ] `render_component()` — tests de composants (HTML)
+- [ ] `ReactiveTestCase` — tests de réactivité `x-*` (jsdom, section 22.8)
+- [ ] Tests E2E avec Playwright
+- [ ] Fixtures automatiques (user, client, auth_client, live_server, page)
+- [ ] `mango test --coverage --min-coverage=N`
+
+#### i18n (Section 17)
+- [ ] Tags de traduction sans `{% load i18n %}` (`{% trans %}`, `{% blocktrans %}`)
+- [ ] Routes localisées (`/fr/blog`, `/en/blog`)
+- [ ] Détection automatique du fuseau horaire navigateur
+- [ ] Filtres localisés (`currency`, `date`, `intcomma`)
+
+#### SEO (Section 29)
+- [ ] `{% seo %}` — balises meta, Open Graph, Twitter Card
+- [ ] Sitemap automatique (`/sitemap.xml`)
+- [ ] `robots.txt` automatique
+- [ ] `@feed` — flux RSS/Atom (paramètres documentés, mapping Django Feed)
+
+#### Email (Section 25)
+- [ ] Backends (smtp, console, file, memory)
+- [ ] `email.send(template=, to=, context=, subject=)` — envoi avec template
+- [ ] Templates email pré-construits (welcome, verify, reset password)
+
+#### Tâches asynchrones (Section 32)
+- [ ] `@task` — décorateur pour tâches en arrière-plan
+- [ ] `@task(schedule='...')` — tâches périodiques
+- [ ] `mango workers` — lancement et monitoring des workers
+- [ ] `mango tasks list / retry / purge` — gestion des tâches
+- [ ] Dashboard tâches dans l'admin Django
+- [ ] Queues configurables (default, emails, heavy)
+
+#### Déploiement (Section 34)
+- [ ] `mango build` — build de production complet
+- [ ] `mango deploy` — génération config (Docker, Fly.io, Railway, Render, Heroku, VPS)
+- [ ] `mango check --deploy` — checklist de déploiement
+- [ ] Healthchecks (`/health`, `/health/ready`, `/health/live`)
+- [ ] Backup/restore (`mango db backup`, `mango db restore`)
+- [ ] Connection pooling intégré
+- [ ] Stabilité mémoire (recyclage workers, max_memory, max_requests)
+- [ ] Zero-downtime deployments (noms d'actions stables, graceful shutdown)
+
+#### SSG / ISR (Section 7.9)
+- [ ] `{# @static #}` — génération statique au build
+- [ ] `@static_paths` — chemins dynamiques à pré-générer
+- [ ] `{# @static revalidate=N #}` — regénération incrémentale
+- [ ] `invalidate_page()` — invalidation manuelle
+
+#### Pagination (Section 26)
+- [ ] `{% paginate %}` — pagination déclarative dans les templates
+- [ ] Styles : numbered, simple, infinite, load_more
+- [ ] `api.paginate()` — pagination API standardisée
+
+#### Sérialisation (Section 27)
+- [ ] Sérialisation automatique des modèles en JSON
+- [ ] `class Serialization` — contrôle des champs exposés
+- [ ] Computed fields et relations
+
+#### Messages et notifications (Section 28)
+- [ ] Messages flash Django avec rendu SPA (toasts)
+- [ ] `toast(request, msg, type)` — notifications depuis les actions
+- [ ] `notify(user, msg)` — notifications temps réel persistantes
+
+#### Logging et monitoring (Section 23)
+- [ ] Logging Rich en dev, JSON en production
+- [ ] Request logging (méthode, URL, status, temps, queries SQL)
+- [ ] Métriques Prometheus (`/_mango/metrics`) — section 23.4
+- [ ] Dashboard métriques DevTools en dev
+- [ ] Alertes configurables (N+1, temps de réponse, cache hit ratio)
+
+#### Signals (Section 24)
+- [ ] Auto-découverte dans `signals/`
+- [ ] Signals MangoFlow custom (spa_navigate, action_called, store_updated, client_connected/disconnected)
+
+#### Outils de développement (Section 37)
+- [ ] Error overlay navigateur (stack trace Python + Template + ligne)
+- [ ] Messages d'erreur avec fuzzy matching et suggestions (section 35.3)
+- [ ] HMR templates, composants, CSS, actions, stores (section 37.2)
+- [ ] Réconciliation état `x-data` au HMR (section 37.2.1)
+- [ ] Debugging (pdb/breakpoints, launch.json VS Code) — section 37.3
+- [ ] django-debug-toolbar auto-configuré — section 37.3.3
+- [ ] Génération types TypeScript (`mango generate types`) — section 37.4
+- [ ] Extension VS Code + LSP (autocomplétion, go-to-def, diagnostics) — section 37.5
+- [ ] Eject partiel (vite.config.ts, `mango settings show/export`, `mango eject`) — section 37.6
+- [ ] Diagnostic runtime client (console logging, source maps, panneau DevTools) — section 37.7
+
+#### Performance (Section 33)
+- [ ] `mango build --analyze` — treemap du bundle
+- [ ] `mango benchmark` — protocole de benchmark standardisé (section 33.1.1)
+- [ ] Lazy loading images automatique
+- [ ] Compression Brotli/GZip automatique
+
+### Phase 5 — Fonctionnalités avancées (Semaines 37+)
+
+#### Accessibilité (Section 40)
+- [ ] Composants UI accessibles par défaut (ARIA, focus management, navigation clavier)
+- [ ] Navigation SPA annoncée aux screen readers (`aria-live`)
+- [ ] Skip to content automatique
+- [ ] Formulaires accessibles (labels, `aria-describedby`, `aria-required`, `aria-invalid`)
+- [ ] `mango check --a11y` — vérification statique
+- [ ] Panneau audit a11y DevTools (axe-core)
+
+#### PWA (Section 41)
+- [ ] Manifeste `/manifest.json` auto-généré
+- [ ] Service Worker avec stratégies de cache
+- [ ] Page offline de fallback
+- [ ] Sync en arrière-plan (Background Sync API)
+
+#### Feature Flags (Section 42)
+- [ ] `Config.Features` — flags dans la config
+- [ ] `{% feature %}` — conditionnel dans les templates
+- [ ] `feature_enabled()` — dans les actions et guards
+- [ ] Stratégies : booléen, pourcentage, utilisateurs, groupes, règle custom
+- [ ] Backend database (modifiable depuis l'admin)
+
+#### Concurrence (Section 43)
+- [ ] `VersionedModel` — mixin de versioning optimiste
+- [ ] Détection de conflits (version mismatch → `ConflictError`)
+- [ ] `x-on:conflict` — callback côté client
+- [ ] ETag automatique sur les routes API
+
+#### Assets typographiques (Section 44)
+- [ ] Self-hosting Google Fonts automatique
+- [ ] Fallback fonts ajustées (override metrics)
+- [ ] `<link rel="preload">` automatique
+- [ ] `font-display: swap` par défaut
+
+#### Analytics SPA (Section 45)
+- [ ] Providers : gtag, plausible, matomo, custom
+- [ ] Pageview automatique à chaque navigation SPA
+- [ ] `$track()` — événements custom côté client
+- [ ] `track()` — événements côté serveur
+- [ ] Respect du Do Not Track
+
+#### Multi-tenancy (Section 46)
+- [ ] Plugin `mangoflow-tenants`
+- [ ] Stratégies : schema, shared, database
+- [ ] Résolution du tenant (sous-domaine, domaine custom, header, session)
+- [ ] Isolation automatique des queries
+
+#### Data Science et ML (Section 47)
+- [ ] pandas / scikit-learn / ML utilisables dans les actions
+- [ ] Streaming IA générative (LLM token par token)
+- [ ] `@task(queue='ml')` — tâches ML en arrière-plan
+- [ ] `{% chart %}`, `{% datatable %}`, `{% export_button %}` — visualisation
+- [ ] Tree-shaking de Chart.js (chargé uniquement si utilisé)
+
+#### Système de plugins (Section 36)
+- [ ] `plugins` dans `app.config.py`
+- [ ] `mango generate plugin` — générateur de plugins
+- [ ] Distinction `plugins` vs `INSTALLED_APPS_EXTRA` documentée
+
+#### Migration et adoption (Section 48)
+- [ ] `mango migrate-project` — assistant de migration Django → MangoFlow
+- [ ] Coexistence file-based routing + `urls.py` classique
+- [ ] `mango eject` — conversion en projet Django standard
+- [ ] Compatibilité confirmée avec les packages Django tiers (section 48.3)
+- [ ] `mango upgrade --check / --apply` — assistant de montée de version
+
+#### Support asynchrone (Section 38)
+- [ ] `@action(async_=True)` — actions async
+- [ ] ORM async dans les actions async
+- [ ] Middleware async
+
+#### Vérification (Section 39)
+- [ ] `mango check` — checks intégrés (composants, actions, routes, stores, config, sécurité)
+- [ ] Checks custom (`@check`)
+
+#### Modules divers
+- [ ] Uploads de fichiers (backends local, S3, GCS, Azure, R2) — section 19
+- [ ] `ProcessedImageField` avec processeurs (ResizeToFit, OptimizeWebP, etc.) — section 19.3
+- [ ] Framework géographique GeoDjango optionnel — section 31
+- [ ] Content Types, Flatpages, Redirects, Sites — section 30
+- [ ] Humanize (intcomma, naturaltime, ordinal, naturalday) ��� section 8.7
+
+---
+
+### Statistiques d'implémentation
+
+| Phase | Total | Non démarré | En cours | Implémenté | Testé |
+|---|---|---|---|---|---|
+| Phase 1 — Fondations | 72 | 72 | 0 | 0 | 0 |
+| Phase 2 — Composants/Actions | 66 | 66 | 0 | 0 | 0 |
+| Phase 3 — State/Realtime | 35 | 35 | 0 | 0 | 0 |
+| Phase 4 — Écosystème | 81 | 81 | 0 | 0 | 0 |
+| Phase 5 — Avancé | 46 | 46 | 0 | 0 | 0 |
+| **TOTAL** | **300** | **300** | **0** | **0** | **0** |
+
+*Dernière mise à jour : 5 avril 2026*
+
+---
+
 ## 1. Vision et Philosophie
 
 ### 1.1 Résumé exécutif
