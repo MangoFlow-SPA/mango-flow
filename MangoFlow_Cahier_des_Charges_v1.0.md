@@ -4590,6 +4590,77 @@ Le pooling utilise les **persistent connections Django 5.2+** avec le backend `d
 pool=Config.Database.Pool(enabled=False),  # Utilise PgBouncer externe
 ```
 
+### 34.12 Stabilité mémoire et zero-downtime deployments
+
+Next.js souffre de fuites mémoire documentées en production (GitHub issue #88603) et de problèmes lors des déploiements roulants (Server Actions cassées entre builds). MangoFlow est conçu pour éviter ces problèmes.
+
+#### 34.12.1 Stabilité mémoire
+
+**Architecture stateless par requête** : chaque requête Django est traitée dans un cycle requête/réponse isolé. Les objets créés pendant le traitement sont garbage-collectés à la fin de la requête. Pas d'accumulation d'état en mémoire entre les requêtes (contrairement aux Server Components React qui maintiennent un arbre de composants en mémoire).
+
+**Protections intégrées** :
+
+- **Limite de mémoire par worker** : configurable dans la section déploiement. Quand un worker Gunicorn/Uvicorn dépasse la limite, il est recyclé proprement (les requêtes en cours sont terminées avant le kill) :
+
+```python
+config = Config(
+    deploy=Config.Deploy(
+        worker_max_memory='512MB',    # Recycler le worker au-delà de 512 MB
+        worker_max_requests=10000,    # Recycler après 10000 requêtes (prévention fuites lentes)
+        worker_max_lifetime=3600,     # Recycler après 1 heure (rotation préventive)
+    ),
+)
+```
+
+- **Pas de cache en mémoire par défaut** : le cache applicatif utilise Redis/Memcached (externe au processus). Les fuites de cache sont donc impossibles.
+- **Monitoring mémoire** : la métrique `mango_process_memory_rss_bytes` (Section 23.4) permet de détecter les dérives mémoire en production avant qu'elles ne causent un OOM.
+
+#### 34.12.2 Zero-downtime deployments
+
+**Le problème Next.js** : les Server Actions utilisent des identifiants chiffrés qui changent à chaque build. Pendant un déploiement roulant (rolling update), les requêtes des clients sur l'ancien build arrivent sur les nouveaux serveurs, causant des erreurs "Failed to find Server Action".
+
+**Solution MangoFlow** : les server actions sont identifiées par leur **nom stable** (`blog.create_post`), pas par un hash de build. Un déploiement roulant fonctionne sans interruption :
+
+```
+Temps   Serveur A (v1)     Serveur B (v2)     Client
+─────   ──────────────     ──────────────     ──────
+t0      ✅ Actif           🔄 Démarrage       → Requête vers A (v1)
+t1      ✅ Actif           ✅ Prêt            → Requête vers A ou B
+t2      🔄 Arrêt           ✅ Actif           → Requête vers B (v2)
+t3      ❌ Arrêté          ✅ Actif           → Requête vers B (v2)
+```
+
+À aucun moment une requête n'échoue, car :
+- Les noms d'actions sont stables entre les builds
+- Les assets statiques sont versionnés par hash (l'ancien CSS/JS reste servi tant que des clients l'utilisent)
+- Les sessions Django sont stockées en base/cache (pas en mémoire du processus)
+- Le signal `SIGTERM` est géré proprement : les requêtes en cours sont terminées avant l'arrêt (graceful shutdown)
+
+**Configuration Docker/Kubernetes recommandée** :
+
+```yaml
+# Kubernetes deployment
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0  # Jamais de downtime
+  template:
+    spec:
+      terminationGracePeriodSeconds: 30  # 30s pour terminer les requêtes en cours
+      containers:
+        - name: mangoflow
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8000
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8000
+```
+
 ---
 
 ## 35. Gestion des Erreurs
