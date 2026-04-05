@@ -101,7 +101,7 @@ MangoFlow est composé de cinq couches principales qui interagissent de manière
 - **CLI Layer** : Interface en ligne de commande pour créer, développer, builder et déployer les projets.
 - **Framework Core** : Le cœur du framework — compilateur de templates, routeur fichier, moteur d'actions, registre de composants, synchronisation de stores, moteur temps réel.
 - **Django Engine** : Le moteur sous-jacent — ORM, auth, sessions, cache, middleware, signals, admin, migrations, etc. Utilisé tel quel, sans modification.
-- **Client Runtime** : Module JavaScript léger (~15 KB gzippé) embarqué automatiquement, gérant la navigation SPA, la réactivité, les actions serveur, le state management et les WebSockets.
+- **Client Runtime** : Module JavaScript léger (~22 KB gzippé complet, ~5 KB minimal) embarqué automatiquement, gérant la navigation SPA, la réactivité, les actions serveur, le state management et les WebSockets. Tree-shakable : seuls les modules utilisés par la page sont inclus (voir Section 11.1).
 - **Build System** : Intégration Vite pour le bundling, le HMR, le code splitting, et la compilation des assets.
 
 ### 2.2 Diagramme d'architecture
@@ -4052,7 +4052,7 @@ Les tâches planifiées sont configurées via le décorateur `@task(schedule=...
 |---|---|---|
 | TTFB (première visite) | < 200ms | Django optimisé + cache |
 | Navigation SPA | < 100ms | Prefetch + fragment HTML léger |
-| Taille runtime JS | < 15 KB gzip | Tree-shaking agressif |
+| Taille runtime JS | < 22 KB gzip (complet), < 5 KB (minimal) | Tree-shaking par page (voir Section 11.1) |
 | LCP | < 2.5s | Pas de JS blocking, images optimisées |
 | CLS | 0 | Layouts stables, skeleton loaders |
 | FID | < 100ms | Runtime non-bloquant |
@@ -5542,7 +5542,7 @@ Les spécifications techniques détaillées nécessaires à l'implémentation so
 
 ## 49. Annexes
 
-### 41.1 Glossaire
+### 49.1 Glossaire
 
 | Terme | Définition |
 |---|---|
@@ -5557,7 +5557,7 @@ Les spécifications techniques détaillées nécessaires à l'implémentation so
 | File-based routing | Génération automatique des routes depuis la structure de fichiers |
 | HMR | Hot Module Replacement — rechargement partiel sans perte d'état |
 
-### 41.2 Correspondance Django ↔ MangoFlow
+### 49.2 Correspondance Django ↔ MangoFlow
 
 | Concept Django | Equivalent MangoFlow | Notes |
 |---|---|---|
@@ -5574,7 +5574,7 @@ Les spécifications techniques détaillées nécessaires à l'implémentation so
 | static/ | static/ + Vite | Build system intégré |
 | tests.py | tests/ | pytest + Playwright |
 
-### 41.3 Compatibilité Django
+### 49.3 Compatibilité Django
 
 MangoFlow maintient une compatibilité totale avec l'écosystème Django. Tout code Django valide fonctionne dans un projet MangoFlow. Le framework n'est pas un fork de Django mais une couche par-dessus Django qui organise et enrichit l'expérience développeur. Le développeur peut à tout moment « descendre » au niveau Django brut pour les cas non couverts par les abstractions MangoFlow.
 
