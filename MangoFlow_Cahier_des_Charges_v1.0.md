@@ -3156,6 +3156,74 @@ MangoFlow implémente un cache à trois niveaux :
 - **L2** : Cache application (Redis/Memcached)
 - **L3** : Cache de base de données (queryset caching)
 
+### 16.5 Debug et visualisation du cache
+
+Le cache chaotique est la frustration #1 des développeurs Next.js (4 couches implicites sans outil de debug). MangoFlow prend l'approche inverse : un cache **explicite et observable**.
+
+#### 16.5.1 Panneau Cache DevTools
+
+En mode dev, le panneau DevTools navigateur inclut un onglet **Cache Inspector** :
+
+- **Vue en temps réel** de toutes les entrées de cache (clé, TTL restant, taille, source)
+- **Hit/Miss par requête** : chaque requête HTTP affiche quels caches ont été consultés et le résultat (hit/miss) pour chaque niveau
+- **Timeline de cache** : graphique chronologique des hits, misses, invalidations et évictions
+- **Invalidation manuelle** : clic droit sur une entrée → "Invalidate" pour tester le comportement
+
+```
+┌─ Cache Inspector ─────────────────────────────────────────────────┐
+│                                                                    │
+│ GET /blog (200, 45ms)                                             │
+│  L1 Browser  : MISS (no cache header)                             │
+│  L2 Redis    : HIT  key=query:blog.Post:published=True (TTL: 245s)│
+│  L3 DB       : SKIP (L2 hit)                                      │
+│                                                                    │
+│ ┌─ Active Cache Entries (23) ──────────────────────────────────┐  │
+│ │ Key                          │ TTL   │ Size  │ Hits │ Source │  │
+│ │ query:blog.Post:published    │ 245s  │ 4.2KB │ 12   │ query  │  │
+│ │ component:sidebar:user=5     │ 580s  │ 1.1KB │ 8    │ comp   │  │
+│ │ action:get_stats             │ 42s   │ 0.3KB │ 3    │ action │  │
+│ └──────────────────────────────────────────────────────────────┘  │
+└───────────────────────────────────────────────────────────────────┘
+```
+
+#### 16.5.2 Commande CLI de diagnostic
+
+```bash
+# Afficher les statistiques du cache
+mango cache stats
+┌─────────────────────────────────────────┐
+│ Cache Backend: Redis (redis://localhost) │
+│ Total entries: 156                       │
+│ Memory used: 2.3 MB                      │
+│ Hit ratio: 87.3% (last 1h)              │
+│ Avg TTL: 234s                            │
+│ Top keys by hits:                        │
+│   query:blog.Post:published (342 hits)   │
+│   component:navbar (298 hits)            │
+│   action:get_dashboard_stats (45 hits)   │
+└─────────────────────────────────────────┘
+
+# Lister les entrées de cache
+mango cache list --pattern='query:*'
+
+# Invalider une entrée ou un pattern
+mango cache clear --pattern='query:blog.Post:*'
+mango cache clear --all   # Vider tout le cache
+```
+
+#### 16.5.3 Logging des opérations de cache
+
+En mode dev, chaque opération de cache est loggée automatiquement :
+
+```
+[MangoFlow:Cache] HIT  L2 query:blog.Post:published=True (4.2KB, TTL: 245s)
+[MangoFlow:Cache] MISS L2 query:blog.Post:slug=hello → DB query (3ms)
+[MangoFlow:Cache] SET  L2 query:blog.Post:slug=hello (1.8KB, TTL: 300s)
+[MangoFlow:Cache] INVALIDATE query:blog.Post:* (signal: post_save on Post #42)
+```
+
+**Principe** : aucune opération de cache n'est invisible. Le développeur sait toujours pourquoi une donnée est fraîche ou périmée.
+
 ---
 
 ## 17. Internationalisation et Localisation

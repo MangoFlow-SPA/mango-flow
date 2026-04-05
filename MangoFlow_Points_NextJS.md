@@ -13,7 +13,7 @@
 
 - [x] **NX-1** Ajouter le support **2FA/MFA** natif (pas juste "plugin prévu") — Next.js n'a aucun auth, MangoFlow doit aller plus loin — *Ajouté en section 13.6*
 - [x] **NX-2** Ajouter un système de **monitoring et métriques intégrées** (requêtes/s, temps de réponse, queries SQL, erreurs) — Next.js n'en a aucun — *Ajouté en section 23.4*
-- [ ] **NX-3** Ajouter un **outil de debug/visualisation du cache** — le cache chaotique est la faiblesse #1 de Next.js
+- [x] **NX-3** Ajouter un **outil de debug/visualisation du cache** — le cache chaotique est la faiblesse #1 de Next.js — *Ajouté en section 16.5*
 - [ ] **NX-4** Spécifier les garanties de **stabilité mémoire et zero-downtime deployments** — vs les fuites mémoire et problèmes de déploiement roulant de Next.js
 - [ ] **NX-5** Spécifier le **streaming de réponse** pour les actions longues (génération IA, exports) — Next.js a le streaming RSC, MangoFlow doit rivaliser
 - [ ] **NX-6** Ajouter une section **intégration Data Science / ML** — avantage unique Python que Next.js ne peut pas offrir
