@@ -11,5 +11,8 @@ class MangoFlowConfig(AppConfig):
     def ready(self):
         """Called when Django is ready. Set up MangoFlow internals."""
         # Template tags are registered via builtins in settings (settings_generator.py)
-        # Future: register signal handlers, run router scan, etc.
-        pass
+
+        # Set up cache invalidation signals
+        from mangoflow.core.cache.invalidation import setup_cache_signals
+
+        setup_cache_signals()

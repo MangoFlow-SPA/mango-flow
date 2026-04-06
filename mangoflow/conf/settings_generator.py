@@ -81,6 +81,9 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
         }
     ]
 
+    # -- Cache --
+    settings["CACHES"] = _build_caches(config.cache)
+
     # -- Static files --
     settings["STATIC_URL"] = config.static.url
     settings["STATICFILES_DIRS"] = [str(project_dir / "static")]
@@ -167,3 +170,26 @@ def _parse_db_url(url: str) -> dict[str, Any]:
         "HOST": parsed.hostname or "",
         "PORT": parsed.port or "",
     }
+
+
+def _build_caches(cache_config: Any) -> dict[str, Any]:
+    """Build Django CACHES dict from Config.Cache."""
+    backend_map = {
+        "memory": "django.core.cache.backends.locmem.LocMemCache",
+        "redis": "django.core.cache.backends.redis.RedisCache",
+        "memcached": "django.core.cache.backends.memcached.PyMemcacheCache",
+        "db": "django.core.cache.backends.db.DatabaseCache",
+        "file": "django.core.cache.backends.filebased.FileBasedCache",
+        "dummy": "django.core.cache.backends.dummy.DummyCache",
+    }
+
+    backend = backend_map.get(cache_config.backend, cache_config.backend)
+    cache_dict: dict[str, Any] = {
+        "BACKEND": backend,
+        "TIMEOUT": cache_config.timeout,
+    }
+
+    if cache_config.url:
+        cache_dict["LOCATION"] = cache_config.url
+
+    return {"default": cache_dict}

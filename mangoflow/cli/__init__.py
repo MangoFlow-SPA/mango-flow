@@ -23,8 +23,15 @@ generate_app = typer.Typer(
     no_args_is_help=True,
 )
 
+cache_app = typer.Typer(
+    name="cache",
+    help="Cache management (stats, clear).",
+    no_args_is_help=True,
+)
+
 app.add_typer(db_app)
 app.add_typer(generate_app)
+app.add_typer(cache_app)
 
 
 def version_callback(value: bool) -> None:
@@ -58,6 +65,7 @@ from mangoflow.cli.routes import routes  # noqa: E402
 from mangoflow.cli.shell import shell  # noqa: E402
 from mangoflow.cli.manage import manage  # noqa: E402
 from mangoflow.cli.db import migrate, makemigrations, seed, db_shell  # noqa: E402
+from mangoflow.cli.cache import cache_stats, cache_clear  # noqa: E402
 
 app.command()(create)
 app.command()(dev)
@@ -71,3 +79,6 @@ db_app.command("migrate")(migrate)
 db_app.command("makemigrations")(makemigrations)
 db_app.command("seed")(seed)
 db_app.command("shell")(db_shell)
+
+cache_app.command("stats")(cache_stats)
+cache_app.command("clear")(cache_clear)

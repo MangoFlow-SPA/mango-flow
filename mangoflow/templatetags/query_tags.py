@@ -36,17 +36,41 @@ class QueryTagNode(template.Node):
             request = context.get("request")
             url_params = context.get("url", {})
 
+            # Check cache if cache=N is specified
+            cache_ttl = query_node.cache_ttl
+            cache_hit_key = None
+
+            if cache_ttl and cache_ttl > 0:
+                from mangoflow.core.cache.backend import cache_get, cache_set, cache_key
+
+                cache_hit_key = cache_key(
+                    "query", query_node.model_ref,
+                    str(query_node.filters), str(query_node.ordering),
+                    str(query_node.limit), str(url_params),
+                )
+                cached = cache_get(cache_hit_key)
+                if cached is not None:
+                    context[self.variable] = cached
+                    return ""
+
             result = execute_query_node(query_node, request, url_params, dict(context.flatten()))
+
+            # Cache the result
+            if cache_ttl and cache_ttl > 0 and cache_hit_key:
+                # Evaluate queryset to list before caching
+                if hasattr(result, '__iter__') and hasattr(result, 'model'):
+                    result = list(result)
+                cache_set(cache_hit_key, result, cache_ttl, model_label=query_node.model_ref)
+
             context[self.variable] = result
         except Exception as e:
             from django.conf import settings
 
             if settings.DEBUG:
                 return f'<!-- MangoFlow query error: {e} -->'
-            # In production, silently fail and set variable to None
             context[self.variable] = None
 
-        return ""  # Query tags produce no visible output
+        return ""
 
 
 class FetchTagNode(template.Node):
