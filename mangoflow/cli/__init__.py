@@ -66,10 +66,12 @@ from mangoflow.cli.shell import shell  # noqa: E402
 from mangoflow.cli.manage import manage  # noqa: E402
 from mangoflow.cli.db import migrate, makemigrations, seed, db_shell  # noqa: E402
 from mangoflow.cli.cache import cache_stats, cache_clear  # noqa: E402
+from mangoflow.cli.deploy import deploy  # noqa: E402
 
 app.command()(create)
 app.command()(dev)
 app.command()(build)
+app.command()(deploy)
 app.command()(check)
 app.command()(routes)
 app.command()(shell)

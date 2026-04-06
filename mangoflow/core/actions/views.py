@@ -88,6 +88,20 @@ def action_dispatch(request: HttpRequest, action_name: str) -> HttpResponse:
             status=400,
         )
 
+    # Check for streaming action
+    if meta and meta.stream:
+        import inspect
+
+        if inspect.isgeneratorfunction(fn):
+            from mangoflow.core.actions.streaming import create_sse_response
+
+            try:
+                generator = fn(request, **validated_params)
+                return create_sse_response(generator)
+            except Exception as e:
+                logger.exception(f"Stream action '{action_name}' failed: {e}")
+                return JsonResponse({"status": "error", "message": str(e)}, status=500)
+
     # Execute the action
     try:
         use_atomic = meta.atomic if meta else True

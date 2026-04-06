@@ -50,6 +50,9 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
         "django.middleware.clickjacking.XFrameOptionsMiddleware",
         "mangoflow.core.spa.SPAMiddleware",
     ]
+    # CORS middleware — if origins configured
+    if config.security.cors_origins:
+        base_middleware.insert(2, "mangoflow.core.cors.CORSMiddleware")
     # N+1 detection middleware — only in dev
     if config.debug:
         base_middleware.append("mangoflow.core.compiler.n_plus_one.NPlusOneMiddleware")
@@ -80,6 +83,7 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
                     "mangoflow.core.seo.tags",
                     "mangoflow.core.i18n.tags",
                     "mangoflow.templatetags.feature_tags",
+                    "mangoflow.templatetags.route_tags",
                 ],
             },
         }
