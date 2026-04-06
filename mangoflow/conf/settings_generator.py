@@ -79,6 +79,7 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
                     "mangoflow.templatetags.pagination_tags",
                     "mangoflow.core.seo.tags",
                     "mangoflow.core.i18n.tags",
+                    "mangoflow.templatetags.feature_tags",
                 ],
             },
         }

@@ -26,6 +26,12 @@ class Config:
     media: Config.Media = field(default_factory=lambda: Config.Media())
     logging: Config.Logging = field(default_factory=lambda: Config.Logging())
     deploy: Config.Deploy = field(default_factory=lambda: Config.Deploy())
+    features: Config.Features = field(default_factory=lambda: Config.Features())
+    analytics: Config.Analytics = field(default_factory=lambda: Config.Analytics())
+    pwa: Config.PWA = field(default_factory=lambda: Config.PWA())
+
+    # Plugins
+    plugins: list[str] = field(default_factory=list)
 
     # Escape hatch for raw Django settings
     django_settings: dict[str, Any] = field(default_factory=dict)
@@ -116,3 +122,21 @@ class Config:
     class Deploy:
         target: str = "docker"
         workers: int = 4
+
+    @dataclass
+    class Features:
+        flags: dict[str, Any] = field(default_factory=dict)
+        backend: str = "config"  # config | database
+
+    @dataclass
+    class Analytics:
+        provider: str = "none"  # none | gtag | plausible | matomo
+        tracking_id: str = ""
+        respect_dnt: bool = True
+
+    @dataclass
+    class PWA:
+        enabled: bool = False
+        name: str = ""
+        short_name: str = ""
+        theme_color: str = "#e94560"

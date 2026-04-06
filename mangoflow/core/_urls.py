@@ -32,6 +32,14 @@ def _build_urlpatterns():
     patterns.append(path("health/ready", health_ready, name="health_ready"))
     patterns.append(path("robots.txt", robots_txt, name="robots_txt"))
 
+    # PWA endpoints (if enabled)
+    pwa_config = getattr(config, "pwa", None) if config else None
+    if pwa_config and getattr(pwa_config, "enabled", False):
+        from mangoflow.core.pwa.views import manifest_json, service_worker
+
+        patterns.append(path("manifest.json", manifest_json, name="manifest"))
+        patterns.append(path("sw.js", service_worker, name="service_worker"))
+
     # Admin
     from django.contrib import admin
 
