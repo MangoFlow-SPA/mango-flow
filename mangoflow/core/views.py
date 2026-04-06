@@ -49,7 +49,15 @@ def make_view(route: RouteNode, pages_dir: Path):
             "url": kwargs,
         }
 
-        # Future: Step 5 will add @page_context and {% query %} compilation here
+        # Load @page_context from co-located .py file
+        from mangoflow.core.page_context import load_page_context
+
+        page_ctx = load_page_context(route.file_path, pages_dir, request, kwargs)
+        context.update(page_ctx)
+
+        # {% query %} and {% fetch %} tags execute during template rendering
+        # via the template tag nodes (query_tags.py). They inject results
+        # into the template context at render time.
 
         # 4. Render
         try:

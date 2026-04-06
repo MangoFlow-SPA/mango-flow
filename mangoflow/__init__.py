@@ -8,5 +8,6 @@ default_app_config = "mangoflow.apps.MangoFlowConfig"
 from mangoflow.conf.config import Config
 from mangoflow.decorators import guard, middleware
 from mangoflow.shortcuts import redirect
+from mangoflow.core.page_context import page_context
 
-__all__ = ["Config", "guard", "middleware", "redirect", "__version__"]
+__all__ = ["Config", "guard", "middleware", "redirect", "page_context", "__version__"]

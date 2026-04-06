@@ -53,6 +53,7 @@ packages = ["mangoflow"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+django_find_project = false
 
 [tool.ruff]
 target-version = "py312"
