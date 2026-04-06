@@ -50,6 +50,9 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
         "django.middleware.clickjacking.XFrameOptionsMiddleware",
         "mangoflow.core.spa.SPAMiddleware",
     ]
+    # N+1 detection middleware — only in dev
+    if config.debug:
+        base_middleware.append("mangoflow.core.compiler.n_plus_one.NPlusOneMiddleware")
     settings["MIDDLEWARE"] = base_middleware
 
     # -- Templates --
