@@ -6,5 +6,7 @@ default_app_config = "mangoflow.apps.MangoFlowConfig"
 
 # Public API — imported lazily to avoid circular imports at CLI startup
 from mangoflow.conf.config import Config
+from mangoflow.decorators import guard, middleware
+from mangoflow.shortcuts import redirect
 
-__all__ = ["Config", "__version__"]
+__all__ = ["Config", "guard", "middleware", "redirect", "__version__"]

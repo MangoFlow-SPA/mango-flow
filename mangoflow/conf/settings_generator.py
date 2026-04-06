@@ -48,6 +48,7 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
         "django.contrib.auth.middleware.AuthenticationMiddleware",
         "django.contrib.messages.middleware.MessageMiddleware",
         "django.middleware.clickjacking.XFrameOptionsMiddleware",
+        "mangoflow.core.spa.SPAMiddleware",
     ]
     settings["MIDDLEWARE"] = base_middleware
 
