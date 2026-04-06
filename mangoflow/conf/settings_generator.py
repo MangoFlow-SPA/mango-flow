@@ -76,6 +76,7 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
                     "mangoflow.templatetags.mangoflow_tags",
                     "mangoflow.templatetags.query_tags",
                     "mangoflow.templatetags.form_tags",
+                    "mangoflow.templatetags.pagination_tags",
                 ],
             },
         }
