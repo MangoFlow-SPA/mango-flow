@@ -205,6 +205,11 @@ function processElementDirectives(el: HTMLElement, scope: ReactiveScope): void {
     } else if (name.startsWith("x-on:") || name.startsWith("@")) {
       const eventName = name.startsWith("@") ? name.slice(1) : name.slice(5);
       bindEvent(el, eventName, expr, scope);
+    } else if (name === "x-action") {
+      // Server action binding — delegate to actions module
+      import("./actions").then(({ bindAction }) => {
+        bindAction(el, expr, scope.proxy as Record<string, unknown>);
+      });
     }
   }
 }

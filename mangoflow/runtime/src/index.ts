@@ -9,6 +9,7 @@ import { configure, config, log, type MangoFlowConfig } from "./shared";
 import { initRouter, navigateTo } from "./spa-router";
 import { initReactive, refreshReactive, destroyReactive } from "./reactive";
 import { initPrefetch } from "./prefetch";
+import { callAction } from "./actions";
 
 // ── Initialization ──
 
@@ -49,6 +50,7 @@ if (document.readyState === "loading") {
 
 const MangoFlow = {
   navigate: navigateTo,
+  action: callAction,
   refresh: refreshReactive,
   config,
   configure,
