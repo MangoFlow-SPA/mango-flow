@@ -1,0 +1,73 @@
+"""MangoFlow CLI — powered by Typer + Rich."""
+
+import typer
+
+from mangoflow import __version__
+
+app = typer.Typer(
+    name="mango",
+    help="MangoFlow — The Full-Stack SPA Framework Built on Django",
+    no_args_is_help=True,
+    rich_markup_mode="rich",
+)
+
+# -- Subcommand groups --
+db_app = typer.Typer(
+    name="db",
+    help="Database operations (migrate, makemigrations, seed, shell, backup, restore).",
+    no_args_is_help=True,
+)
+generate_app = typer.Typer(
+    name="generate",
+    help="Generate pages, components, models, actions, stores, and more.",
+    no_args_is_help=True,
+)
+
+app.add_typer(db_app)
+app.add_typer(generate_app)
+
+
+def version_callback(value: bool) -> None:
+    if value:
+        from rich import print as rprint
+
+        rprint(f"[bold green]MangoFlow[/bold green] v{__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        "-v",
+        help="Show the MangoFlow version and exit.",
+        callback=version_callback,
+        is_eager=True,
+    ),
+) -> None:
+    """MangoFlow — The Full-Stack SPA Framework Built on Django."""
+
+
+# -- Register commands from submodules --
+from mangoflow.cli.create import create  # noqa: E402
+from mangoflow.cli.dev import dev  # noqa: E402
+from mangoflow.cli.build import build  # noqa: E402
+from mangoflow.cli.check import check  # noqa: E402
+from mangoflow.cli.routes import routes  # noqa: E402
+from mangoflow.cli.shell import shell  # noqa: E402
+from mangoflow.cli.manage import manage  # noqa: E402
+from mangoflow.cli.db import migrate, makemigrations, seed, db_shell  # noqa: E402
+
+app.command()(create)
+app.command()(dev)
+app.command()(build)
+app.command()(check)
+app.command()(routes)
+app.command()(shell)
+app.command()(manage)
+
+db_app.command("migrate")(migrate)
+db_app.command("makemigrations")(makemigrations)
+db_app.command("seed")(seed)
+db_app.command("shell")(db_shell)

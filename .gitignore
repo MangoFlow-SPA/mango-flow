@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.mango/
+.env.local
+.env.*.local
+*.sqlite3
+node_modules/
+media/
+myapp/

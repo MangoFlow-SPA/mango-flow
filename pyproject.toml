@@ -1,0 +1,59 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mangoflow"
+version = "0.1.0"
+description = "The Full-Stack SPA Framework Built on Django"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+authors = [
+    { name = "MangoFlow Team" },
+]
+keywords = ["django", "spa", "framework", "fullstack", "web"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Framework :: Django",
+    "Framework :: Django :: 5.2",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+]
+dependencies = [
+    "django>=5.2,<6.0",
+    "typer[all]>=0.12",
+    "rich>=13",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-django>=4.8",
+    "ruff>=0.4",
+]
+
+[project.scripts]
+mango = "mangoflow.cli:app"
+
+[project.urls]
+Homepage = "https://github.com/mangoflow/mangoflow"
+Documentation = "https://mangoflow.dev"
+Repository = "https://github.com/mangoflow/mangoflow"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mangoflow"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
