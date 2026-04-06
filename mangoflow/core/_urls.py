@@ -32,6 +32,11 @@ def _build_urlpatterns():
     patterns.append(path("health/ready", health_ready, name="health_ready"))
     patterns.append(path("robots.txt", robots_txt, name="robots_txt"))
 
+    # Sitemap
+    from mangoflow.core.seo.sitemap import sitemap_xml
+
+    patterns.append(path("sitemap.xml", sitemap_xml, name="sitemap"))
+
     # PWA endpoints (if enabled)
     pwa_config = getattr(config, "pwa", None) if config else None
     if pwa_config and getattr(pwa_config, "enabled", False):

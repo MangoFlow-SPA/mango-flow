@@ -1,0 +1,24 @@
+{% load static %}<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Welcome{% if user %}, {{ user.first_name|default:user.email }}{% endif %}</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 600px; margin: 2rem auto; color: #1a1a2e;">
+    <div style="padding: 2rem; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+        <h1 style="color: #e94560; margin-top: 0;">Welcome{% if user %}, {{ user.first_name|default:user.email }}{% endif %}!</h1>
+
+        <p>Thanks for joining {{ site_name|default:"us" }}. We're excited to have you on board.</p>
+
+        {% if action_url %}
+        <p style="text-align: center; margin: 2rem 0;">
+            <a href="{{ action_url }}" style="display: inline-block; padding: 0.75rem 1.5rem; background: #e94560; color: white; text-decoration: none; border-radius: 6px;">{{ action_label|default:"Get started" }}</a>
+        </p>
+        {% endif %}
+
+        <p style="color: #666; font-size: 0.9rem; margin-top: 2rem;">
+            If you have any questions, just reply to this email.
+        </p>
+    </div>
+</body>
+</html>

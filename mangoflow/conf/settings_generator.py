@@ -66,6 +66,7 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
                 str(project_dir / "pages"),
                 str(project_dir / "components"),
                 str(project_dir / "templates"),
+                str(Path(__file__).parent.parent / "core" / "email" / "templates"),
             ],
             "APP_DIRS": True,
             "OPTIONS": {
@@ -74,6 +75,7 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
                     "django.template.context_processors.request",
                     "django.contrib.auth.context_processors.auth",
                     "django.contrib.messages.context_processors.messages",
+                    "mangoflow.core.auth.context.auth_context",
                 ],
                 "builtins": [
                     "mangoflow.templatetags.mangoflow_tags",

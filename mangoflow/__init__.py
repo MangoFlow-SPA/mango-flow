@@ -19,13 +19,14 @@ from mangoflow.core.features import feature_enabled
 from mangoflow.core.analytics import track
 from mangoflow.core.plugins import Plugin
 from mangoflow.core.actions.streaming import stream
+from mangoflow.core.tasks import task
 
 # VersionedModel requires Django setup (it's a Model subclass)
 # Import via: from mangoflow.core.concurrency import VersionedModel
 
 __all__ = [
     "Config", "guard", "middleware", "redirect", "toast",
-    "page_context", "action",
+    "page_context", "action", "task",
     "store", "persist", "mutations", "computed", "store_update",
     "feature_enabled", "track", "Plugin", "stream",
     "__version__",

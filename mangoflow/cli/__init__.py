@@ -67,6 +67,7 @@ from mangoflow.cli.manage import manage  # noqa: E402
 from mangoflow.cli.db import migrate, makemigrations, seed, db_shell  # noqa: E402
 from mangoflow.cli.cache import cache_stats, cache_clear  # noqa: E402
 from mangoflow.cli.deploy import deploy  # noqa: E402
+from mangoflow.cli.generate import generate_auth  # noqa: E402
 
 app.command()(create)
 app.command()(dev)
@@ -84,3 +85,5 @@ db_app.command("shell")(db_shell)
 
 cache_app.command("stats")(cache_stats)
 cache_app.command("clear")(cache_clear)
+
+generate_app.command("auth")(generate_auth)
