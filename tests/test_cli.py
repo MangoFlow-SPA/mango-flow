@@ -49,11 +49,11 @@ def test_create_command(tmp_path):
     assert "Error" not in result.output or "already exists" in result.output
 
 
-def test_build_not_implemented():
-    """mango build should exit cleanly with a message."""
+def test_build_runs():
+    """mango build should run the production build pipeline."""
     result = runner.invoke(app, ["build"])
     assert result.exit_code == 0
-    assert "Not implemented" in result.output
+    assert "Build complete" in result.output or "production build" in result.output
 
 
 def test_db_help():
