@@ -7,9 +7,10 @@
 
 import { configure, config, log, type MangoFlowConfig } from "./shared";
 import { initRouter, navigateTo } from "./spa-router";
-import { initReactive, refreshReactive, destroyReactive } from "./reactive";
+import { initReactive, refreshReactive, destroyReactive, setStoreGetter } from "./reactive";
 import { initPrefetch } from "./prefetch";
 import { callAction } from "./actions";
+import { initStores, storeManager, getStore } from "./stores";
 
 // ── Initialization ──
 
@@ -30,7 +31,9 @@ function init(): void {
 
   log("Core", `MangoFlow runtime v0.1.0 (debug=${config.debug})`);
 
-  // Initialize modules
+  // Initialize modules (stores before reactive — stores must be available for $store)
+  initStores();
+  setStoreGetter(getStore);
   initRouter();
   initReactive();
   initPrefetch();
@@ -51,6 +54,8 @@ if (document.readyState === "loading") {
 const MangoFlow = {
   navigate: navigateTo,
   action: callAction,
+  store: getStore,
+  stores: storeManager,
   refresh: refreshReactive,
   config,
   configure,

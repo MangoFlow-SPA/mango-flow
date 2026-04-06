@@ -11,6 +11,13 @@
 import { log, warn, emit, on } from "./shared";
 import { getRestoredState } from "./morph";
 
+// ── Store bridge (set by index.ts to avoid circular imports) ──
+let _getStoreProxy: ((name: string) => Record<string, unknown> | undefined) | null = null;
+
+export function setStoreGetter(fn: (name: string) => Record<string, unknown> | undefined): void {
+  _getStoreProxy = fn;
+}
+
 // ── Types ──
 
 interface ReactiveScope {
@@ -417,6 +424,16 @@ function buildContext(
     scope.el.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
   };
   context.$nextTick = (fn: () => void) => queueMicrotask(fn);
+
+  // $store — access to global stores (lazy import to avoid circular deps)
+  context.$store = new Proxy(
+    {},
+    {
+      get(_target, storeName: string) {
+        return _getStoreProxy?.(storeName);
+      },
+    }
+  );
 
   // Extras ($event, etc.)
   Object.assign(context, extras);

@@ -66,8 +66,30 @@ def framework_scripts(context):
 
     parts = [
         f'<script data-mangoflow-config type="application/json">{config_json}</script>',
-        f"<script {script_type}>{bundle_content}</script>",
     ]
+
+    # Inject store definitions and initial state
+    try:
+        from mangoflow.core.stores.registry import ensure_stores_scanned, get_store_registry
+        from mangoflow.core.stores.serializer import serialize_all_stores, serialize_store_state
+
+        ensure_stores_scanned()
+        registry = get_store_registry()
+        all_metas = registry.all()
+
+        if all_metas:
+            store_defs_json = json.dumps(serialize_all_stores(all_metas))
+            store_state_json = json.dumps(serialize_store_state(all_metas))
+            parts.append(
+                f'<script data-mango-store-defs type="application/json">{store_defs_json}</script>'
+            )
+            parts.append(
+                f'<script data-mango-stores type="application/json">{store_state_json}</script>'
+            )
+    except Exception:
+        pass  # Stores not configured — skip
+
+    parts.append(f"<script {script_type}>{bundle_content}</script>")
 
     return mark_safe("\n".join(parts))
 

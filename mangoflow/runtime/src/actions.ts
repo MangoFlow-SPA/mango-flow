@@ -88,6 +88,15 @@ export async function callAction(
       morphDOM(options.element, result.fragment);
     }
 
+    // Apply store updates
+    if (result.store_updates) {
+      import("./stores").then(({ storeManager }) => {
+        for (const [storeName, delta] of Object.entries(result.store_updates!)) {
+          storeManager.applyUpdate(storeName, delta as Record<string, unknown>);
+        }
+      });
+    }
+
     emit("action:success", actionName, result);
     log("Action", `${actionName} completed`, result.status);
 
