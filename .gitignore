@@ -2,8 +2,11 @@ __pycache__/
 *.pyc
 *.pyo
 *.egg-info/
-dist/
+/dist/
 build/
+# Keep mangoflow/runtime/dist/ (pre-built JS shipped with package)
+# but ignore source maps
+mangoflow/runtime/dist/*.map
 .eggs/
 .pytest_cache/
 .mango/

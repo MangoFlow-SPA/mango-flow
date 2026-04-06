@@ -1,0 +1,19 @@
+{
+  "name": "@mangoflow/runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "vite build",
+    "build:all": "vite build && vite build --mode minimal",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "idiomorph": "^0.7.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vite": "^6.0.0"
+  }
+}
