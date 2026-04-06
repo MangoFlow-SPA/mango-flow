@@ -12,25 +12,39 @@ from django.http import HttpResponse
 
 
 def _build_urlpatterns():
-    """Build urlpatterns from the file-based router."""
+    """Build urlpatterns from the file-based router + action endpoint."""
+    from django.urls import path
+
     project_dir = Path(getattr(settings, "MANGOFLOW_PROJECT_DIR", "."))
     pages_dir = project_dir / "pages"
     config = getattr(settings, "MANGOFLOW_CONFIG", None)
     extra = getattr(config, "extra_urlpatterns", []) if config else []
 
+    patterns = []
+
+    # Action RPC endpoint — BEFORE page routes to avoid catch-all conflicts
+    from mangoflow.core.actions.views import action_dispatch
+
+    patterns.append(
+        path("_mango/action/<str:action_name>", action_dispatch, name="mango_action")
+    )
+
+    # Page routes from file-based router
     if pages_dir.is_dir():
         from mangoflow.core.router.patterns import generate_urlpatterns
 
         try:
-            return generate_urlpatterns(pages_dir, extra_urlpatterns=extra)
+            page_patterns = generate_urlpatterns(pages_dir, extra_urlpatterns=extra)
+            patterns.extend(page_patterns)
         except RuntimeError as e:
-            # Log the error but don't crash — allow dev server to start
             import logging
 
             logging.getLogger("mangoflow.router").error(str(e))
-            return _fallback_patterns(str(e))
+            patterns.extend(_fallback_patterns(str(e)))
+    else:
+        patterns.extend(_fallback_patterns("No pages/ directory found."))
 
-    return _fallback_patterns("No pages/ directory found.")
+    return patterns
 
 
 def _fallback_patterns(message: str = ""):

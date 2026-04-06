@@ -19,3 +19,23 @@ def redirect(url: str, **query_params: str) -> HttpResponseRedirect:
     if query_params:
         url = f"{url}?{urlencode(query_params)}"
     return HttpResponseRedirect(url)
+
+
+def toast(request: Any, message: str, type: str = "info", duration: int = 3000) -> None:
+    """Add a toast notification to the current request.
+
+    The toast data is stored on the request and included in the action response.
+
+    Usage in actions:
+        toast(request, 'Article created!', type='success')
+    """
+    if not hasattr(request, "_mango_toasts"):
+        request._mango_toasts = []
+    request._mango_toasts.append({
+        "message": message,
+        "type": type,
+        "duration": duration,
+    })
+
+
+from typing import Any  # noqa: E402
