@@ -77,6 +77,8 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
                     "mangoflow.templatetags.query_tags",
                     "mangoflow.templatetags.form_tags",
                     "mangoflow.templatetags.pagination_tags",
+                    "mangoflow.core.seo.tags",
+                    "mangoflow.core.i18n.tags",
                 ],
             },
         }
@@ -99,6 +101,14 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
     settings["TIME_ZONE"] = config.i18n.timezone
     settings["USE_I18N"] = config.i18n.use_i18n
     settings["USE_TZ"] = config.i18n.use_tz
+
+    # -- Email --
+    settings.update(_build_email(config.email))
+
+    # -- Logging --
+    from mangoflow.core.logging.config import configure_logging
+
+    settings["LOGGING"] = configure_logging(config.logging)
 
     # -- Merge raw django_settings (escape hatch) --
     for key, value in config.django_settings.items():
@@ -194,3 +204,26 @@ def _build_caches(cache_config: Any) -> dict[str, Any]:
         cache_dict["LOCATION"] = cache_config.url
 
     return {"default": cache_dict}
+
+
+def _build_email(email_config: Any) -> dict[str, Any]:
+    """Build Django email settings from Config.Email."""
+    backend_map = {
+        "smtp": "django.core.mail.backends.smtp.EmailBackend",
+        "console": "django.core.mail.backends.console.EmailBackend",
+        "file": "django.core.mail.backends.filebased.EmailBackend",
+        "memory": "django.core.mail.backends.locmem.EmailBackend",
+    }
+
+    result: dict[str, Any] = {
+        "EMAIL_BACKEND": backend_map.get(email_config.backend, email_config.backend),
+    }
+
+    if email_config.host:
+        result["EMAIL_HOST"] = email_config.host
+    if email_config.port:
+        result["EMAIL_PORT"] = email_config.port
+    if email_config.use_tls:
+        result["EMAIL_USE_TLS"] = email_config.use_tls
+
+    return result

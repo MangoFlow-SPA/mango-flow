@@ -22,12 +22,20 @@ def _build_urlpatterns():
 
     patterns = []
 
-    # Action RPC endpoint — BEFORE page routes to avoid catch-all conflicts
+    # Framework endpoints — BEFORE page routes
     from mangoflow.core.actions.views import action_dispatch
+    from mangoflow.core.health import health_check, health_ready
+    from mangoflow.core.seo.views import robots_txt
 
-    patterns.append(
-        path("_mango/action/<str:action_name>", action_dispatch, name="mango_action")
-    )
+    patterns.append(path("_mango/action/<str:action_name>", action_dispatch, name="mango_action"))
+    patterns.append(path("health", health_check, name="health"))
+    patterns.append(path("health/ready", health_ready, name="health_ready"))
+    patterns.append(path("robots.txt", robots_txt, name="robots_txt"))
+
+    # Admin
+    from django.contrib import admin
+
+    patterns.append(path("admin/", admin.site.urls))
 
     # Page routes from file-based router
     if pages_dir.is_dir():
