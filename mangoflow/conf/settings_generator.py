@@ -95,6 +95,7 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
                     "mangoflow.templatetags.feature_tags",
                     "mangoflow.templatetags.route_tags",
                     "mangoflow.core.i18n.filters",
+                    "mangoflow.templatetags.realtime_tags",
                 ],
             },
         }

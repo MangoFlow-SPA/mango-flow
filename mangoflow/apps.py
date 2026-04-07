@@ -17,6 +17,11 @@ class MangoFlowConfig(AppConfig):
 
         setup_cache_signals()
 
+        # Set up realtime broadcast signals
+        from mangoflow.core.realtime.signals import setup_realtime_signals
+
+        setup_realtime_signals()
+
         # Auto-discover signals from project's signals/ directory
         self._discover_signals()
 

@@ -33,6 +33,11 @@ def _build_urlpatterns():
     from mangoflow.core.metrics.views import metrics_view
     patterns.append(path("_mango/metrics", metrics_view, name="mango_metrics"))
 
+    # Realtime SSE endpoints
+    from mangoflow.core.realtime.views import live_subscribe, live_presence
+    patterns.append(path("_mango/live", live_subscribe, name="mango_live"))
+    patterns.append(path("_mango/presence", live_presence, name="mango_presence"))
+
     # JWT endpoints
     from mangoflow.core.auth.jwt.views import jwt_token, jwt_refresh, jwt_revoke, jwt_verify
     patterns.append(path("api/auth/token", jwt_token, name="jwt_token"))
