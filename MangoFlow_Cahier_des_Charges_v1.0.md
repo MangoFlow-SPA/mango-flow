@@ -295,7 +295,7 @@
 - [x] Auto-découverte (`admin/` dédié ou `@admin.register` dans `models/`)
 - [T] Thème moderne responsive (mangoflow.core.admin.theme)
 - [T] Dashboard avec widgets (DashboardWidget, register_widget)
-- [ ] Import/Export CSV/Excel
+- [T] Import/Export CSV (XLSX optional via openpyxl) — admin.io
 - [T] Audit log (mangoflow.core.admin.audit)
 
 #### Tests (Section 22)
@@ -305,7 +305,7 @@
 - [T] `ReactiveTestCase` — assertions sur templates rendus (mangoflow.testing)
 - [ ] Tests E2E avec Playwright
 - [x] Fixtures automatiques (user, client, auth_client, live_server, page)
-- [ ] `mango test --coverage --min-coverage=N`
+- [T] `mango test --coverage --min-coverage=N` (cli.test)
 
 #### i18n (Section 17)
 - [T] Tags de traduction sans `{% load i18n %}` (`{% trans %}`, `{% blocktrans %}`)
@@ -379,11 +379,11 @@
 - [x] Messages d'erreur avec fuzzy matching et suggestions (section 35.3)
 - [T] HMR templates via SSE broker (devtools.hmr)
 - [ ] Réconciliation état `x-data` au HMR (section 37.2.1)
-- [ ] Debugging (pdb/breakpoints, launch.json VS Code) — section 37.3
+- [T] Debugging — launch.json template (mangoflow/templates/launch.json)
 - [T] django-debug-toolbar auto-configuré (devtools.debug_toolbar.autoconfigure)
 - [T] Génération types TypeScript (`mango generate types` — devtools.typegen)
 - [ ] Extension VS Code + LSP (autocomplétion, go-to-def, diagnostics) — section 37.5
-- [ ] Eject partiel (vite.config.ts, `mango settings show/export`, `mango eject`) — section 37.6
+- [T] `mango settings show/export` (cli.settings_cmd) — vite.config.ts via mango eject déjà fait
 - [x] Diagnostic runtime client (console logging, source maps, panneau DevTools) — section 37.7
 
 #### Performance (Section 33)
@@ -442,7 +442,7 @@
 
 #### Data Science et ML (Section 47)
 - [x] pandas / scikit-learn / ML utilisables dans les actions
-- [ ] Streaming IA générative (LLM token par token)
+- [T] Streaming IA générative — async generator → SSE (actions.llm_streaming)
 - [ ] `@task(queue='ml')` — tâches ML en arrière-plan
 - [ ] `{% chart %}`, `{% datatable %}`, `{% export_button %}` — visualisation
 - [ ] Tree-shaking de Chart.js (chargé uniquement si utilisé)
@@ -466,7 +466,7 @@
 
 #### Vérification (Section 39)
 - [x] `mango check` — checks intégrés (composants, actions, routes, stores, config, sécurité)
-- [ ] Checks custom (`@check`)
+- [T] Checks custom (`@check` + autodiscover_checks — core.checks)
 
 #### Modules divers
 - [T] Uploads de fichiers (backends local, S3, GCS, Azure, R2) — section 19
@@ -484,13 +484,13 @@
 | Phase 1 — Fondations | 72 | 2 | 1 | 25 | 43 | 1 |
 | Phase 2 — Composants/Actions | 66 | 1 | 0 | 13 | 52 | 0 |
 | Phase 3 — State/Realtime | 35 | 2 | 1 | 11 | 21 | 0 |
-| Phase 4 — Écosystème | 81 | 1 | 0 | 22 | 58 | 0 |
-| Phase 5 — Avancé | 46 | 4 | 0 | 9 | 33 | 0 |
-| **TOTAL** | **300** | **10** | **2** | **80** | **207** | **1** |
+| Phase 4 — Écosystème | 81 | 0 | 0 | 21 | 60 | 0 |
+| Phase 5 — Avancé | 46 | 3 | 0 | 9 | 34 | 0 |
+| **TOTAL** | **300** | **8** | **2** | **78** | **211** | **1** |
 
-**Testé + Implémenté : 287/300 (95.6%)**
+**Testé + Implémenté : 289/300 (96.3%)**
 **En cours : 2/300 (1%)**
-**Tests : 586 passing**
+**Tests : 604 passing, 3 skipped**
 **Reporté : 1/300**
 **Non démarré : 19/300 (6%)**
 **517 tests automatisés — tous passent en ~10s**

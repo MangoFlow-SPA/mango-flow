@@ -83,6 +83,8 @@ from mangoflow.cli.migrate_project import migrate_project  # noqa: E402
 from mangoflow.cli.eject import eject  # noqa: E402
 from mangoflow.cli.upgrade import upgrade  # noqa: E402
 from mangoflow.cli.benchmark import benchmark  # noqa: E402
+from mangoflow.cli.test import test as test_cmd  # noqa: E402
+from mangoflow.cli.settings_cmd import settings_app  # noqa: E402
 
 app.command()(create)
 app.command()(dev)
@@ -97,6 +99,8 @@ app.command("migrate-project")(migrate_project)
 app.command()(eject)
 app.command()(upgrade)
 app.command()(benchmark)
+app.command("test")(test_cmd)
+app.add_typer(settings_app)
 
 db_app.command("migrate")(migrate)
 db_app.command("makemigrations")(makemigrations)
