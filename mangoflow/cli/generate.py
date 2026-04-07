@@ -247,6 +247,30 @@ def generate_types() -> None:
     rprint("  Add to your tsconfig.json types array, or import directly in JS files.")
 
 
+def generate_page(
+    name: str = typer.Argument(..., help="Page route (e.g., 'blog/[slug]')."),
+) -> None:
+    """Scaffold a file-based router page."""
+    cwd = Path.cwd()
+    target = cwd / "pages" / f"{name}.html"
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    if target.exists():
+        rprint(f"[yellow]Page already exists: {target}[/yellow]")
+        raise typer.Exit(1)
+
+    title = name.replace("/", " ").replace("[", "").replace("]", "").title()
+    target.write_text(
+        f'{{# @meta title="{title}" #}}\n\n'
+        f'<section>\n'
+        f'  <h1>{title}</h1>\n'
+        f'  <p>New page scaffolded by <code>mango generate page</code>.</p>\n'
+        f'</section>\n',
+        encoding="utf-8",
+    )
+    rprint(f"[green]Created[/green] {target}")
+
+
 def generate_plugin(
     name: str = typer.Argument(..., help="Plugin package name."),
 ) -> None:

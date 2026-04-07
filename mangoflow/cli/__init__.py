@@ -77,6 +77,7 @@ from mangoflow.cli.deploy import deploy  # noqa: E402
 from mangoflow.cli.generate import (  # noqa: E402
     generate_auth, generate_component, generate_action,
     generate_model, generate_store, generate_plugin, generate_types,
+    generate_page,
 )
 from mangoflow.cli.migrate_project import migrate_project  # noqa: E402
 from mangoflow.cli.eject import eject  # noqa: E402
@@ -117,3 +118,4 @@ generate_app.command("model")(generate_model)
 generate_app.command("store")(generate_store)
 generate_app.command("plugin")(generate_plugin)
 generate_app.command("types")(generate_types)
+generate_app.command("page")(generate_page)
