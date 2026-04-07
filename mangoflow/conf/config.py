@@ -65,6 +65,11 @@ class Config:
         session_engine: str = "db"
         login_url: str = "/login"
         login_redirect: str = "/"
+        auth_required_default: bool = False  # Default for @action without explicit auth_required
+        jwt_secret: str = ""  # Defaults to SECRET_KEY
+        jwt_access_lifetime: int = 300  # 5 minutes
+        jwt_refresh_lifetime: int = 604800  # 7 days
+        oauth: dict[str, Any] = field(default_factory=dict)  # provider -> {client_id, client_secret}
 
     @dataclass
     class Cache:
