@@ -42,6 +42,7 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
     # -- Middleware --
     base_middleware = [
         "django.middleware.security.SecurityMiddleware",
+        "django.middleware.gzip.GZipMiddleware",
         "django.contrib.sessions.middleware.SessionMiddleware",
         "django.middleware.common.CommonMiddleware",
         "django.middleware.csrf.CsrfViewMiddleware",

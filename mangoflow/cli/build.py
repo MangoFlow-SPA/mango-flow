@@ -56,6 +56,46 @@ def build(
         border_style="green",
     ))
 
+    if analyze:
+        _analyze_bundle()
+
+
+def _analyze_bundle() -> None:
+    """Show JS bundle size analysis."""
+    from pathlib import Path
+
+    rprint("\n[bold]Bundle Analysis[/bold]")
+
+    runtime_dist = Path(__file__).parent.parent / "runtime" / "dist"
+    if not runtime_dist.is_dir():
+        rprint("  [yellow]Runtime not built[/yellow]")
+        return
+
+    from rich.table import Table
+
+    table = Table(title="Runtime Bundles")
+    table.add_column("File", style="cyan")
+    table.add_column("Size", style="green", justify="right")
+    table.add_column("Gzipped (est.)", style="dim", justify="right")
+
+    import gzip
+
+    for js_file in sorted(runtime_dist.glob("*.js")):
+        size = js_file.stat().st_size
+        try:
+            content = js_file.read_bytes()
+            gz_size = len(gzip.compress(content))
+        except Exception:
+            gz_size = 0
+
+        table.add_row(
+            js_file.name,
+            f"{size / 1024:.1f} KB",
+            f"{gz_size / 1024:.1f} KB",
+        )
+
+    rprint(table)
+
 
 def _run_checks() -> int:
     """Run Django system checks. Returns error count."""

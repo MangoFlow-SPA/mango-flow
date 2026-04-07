@@ -15,6 +15,23 @@ register = template.Library()
 _RUNTIME_DIR = Path(__file__).parent.parent / "runtime" / "dist"
 
 
+@register.filter(name="lazy_img")
+def lazy_img(html: str) -> str:
+    """Add loading="lazy" to all <img> tags missing it.
+
+    Usage: {{ html_content|lazy_img }}
+    """
+    import re
+
+    def add_lazy(match: re.Match) -> str:
+        tag = match.group(0)
+        if "loading=" in tag:
+            return tag
+        return tag.replace("<img", '<img loading="lazy"', 1)
+
+    return mark_safe(re.sub(r"<img\b[^>]*>", add_lazy, html))
+
+
 @register.simple_tag
 def framework_head():
     """Inject CSS and meta tags for the MangoFlow runtime into <head>."""

@@ -32,7 +32,27 @@ def make_view(route: RouteNode, pages_dir: Path):
     middleware_paths = route.middlewares
     layout_paths = route.layouts
 
+    # Detect SSG/ISR directive
+    from mangoflow.core.static_gen.detector import is_static_page
+
+    static_directive = is_static_page(route.file_path)
+
     def view(request: HttpRequest, **kwargs: Any) -> HttpResponse:
+        # 0. SSG/ISR check — serve cached HTML if available
+        if static_directive.enabled and not getattr(request, "is_spa_request", False):
+            from mangoflow.core.static_gen.cache import (
+                get_static_html, get_static_meta, set_static_html,
+            )
+
+            route_key = _build_route_key(route.route_name, kwargs)
+            cached = get_static_html(route_key)
+            meta = get_static_meta(route_key)
+
+            if cached is not None and (meta is None or not meta["is_stale"]):
+                return HttpResponse(cached)
+            # If stale (ISR), serve the cached version and revalidate in background
+            # For now, just regenerate inline (production: use background task)
+
         # 1. Execute guards
         if guard_paths:
             guard_response = execute_guards(guard_paths, request, kwargs)
@@ -74,6 +94,13 @@ def make_view(route: RouteNode, pages_dir: Path):
 
         response = HttpResponse(html)
 
+        # Cache static HTML for SSG/ISR
+        if static_directive.enabled and not getattr(request, "is_spa_request", False):
+            from mangoflow.core.static_gen.cache import set_static_html
+
+            route_key = _build_route_key(route.route_name, kwargs)
+            set_static_html(route_key, html, revalidate=static_directive.revalidate)
+
         # 5. Route middleware — after phase
         if middleware_paths:
             response = execute_middleware_after(middleware_paths, request, response)
@@ -83,3 +110,11 @@ def make_view(route: RouteNode, pages_dir: Path):
     view.__name__ = f"page_{route.route_name}"
     view.__qualname__ = f"page_{route.route_name}"
     return view
+
+
+def _build_route_key(route_name: str, kwargs: dict) -> str:
+    """Build a stable cache key for a route + params."""
+    if kwargs:
+        params = ",".join(f"{k}={v}" for k, v in sorted(kwargs.items()))
+        return f"{route_name}({params})"
+    return route_name
