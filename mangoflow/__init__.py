@@ -22,9 +22,12 @@ from mangoflow.core.actions.streaming import stream
 from mangoflow.core.tasks import task
 from mangoflow.core.static_gen import static_paths, invalidate_page
 from mangoflow.core.notifications import notify
+from mangoflow.core.syndication import feed
+from mangoflow.core import api
 
-# VersionedModel requires Django setup (it's a Model subclass)
+# VersionedModel and ProcessedImageField require Django setup
 # Import via: from mangoflow.core.concurrency import VersionedModel
+# Import via: from mangoflow.fields import ProcessedImageField
 
 __all__ = [
     "Config", "guard", "middleware", "redirect", "toast",
@@ -32,5 +35,6 @@ __all__ = [
     "store", "persist", "mutations", "computed", "store_update",
     "feature_enabled", "track", "Plugin", "stream",
     "static_paths", "invalidate_page", "notify",
+    "feed", "api",
     "__version__",
 ]
