@@ -28,10 +28,16 @@ cache_app = typer.Typer(
     help="Cache management (stats, clear).",
     no_args_is_help=True,
 )
+tasks_app = typer.Typer(
+    name="tasks",
+    help="Task queue management (list, purge).",
+    no_args_is_help=True,
+)
 
 app.add_typer(db_app)
 app.add_typer(generate_app)
 app.add_typer(cache_app)
+app.add_typer(tasks_app)
 
 
 def version_callback(value: bool) -> None:
@@ -64,7 +70,8 @@ from mangoflow.cli.check import check  # noqa: E402
 from mangoflow.cli.routes import routes  # noqa: E402
 from mangoflow.cli.shell import shell  # noqa: E402
 from mangoflow.cli.manage import manage  # noqa: E402
-from mangoflow.cli.db import migrate, makemigrations, seed, db_shell  # noqa: E402
+from mangoflow.cli.db import migrate, makemigrations, seed, db_shell, backup, restore  # noqa: E402
+from mangoflow.cli.workers import workers, tasks_list, tasks_purge  # noqa: E402
 from mangoflow.cli.cache import cache_stats, cache_clear  # noqa: E402
 from mangoflow.cli.deploy import deploy  # noqa: E402
 from mangoflow.cli.generate import generate_auth  # noqa: E402
@@ -77,11 +84,17 @@ app.command()(check)
 app.command()(routes)
 app.command()(shell)
 app.command()(manage)
+app.command()(workers)
 
 db_app.command("migrate")(migrate)
 db_app.command("makemigrations")(makemigrations)
 db_app.command("seed")(seed)
 db_app.command("shell")(db_shell)
+db_app.command("backup")(backup)
+db_app.command("restore")(restore)
+
+tasks_app.command("list")(tasks_list)
+tasks_app.command("purge")(tasks_purge)
 
 cache_app.command("stats")(cache_stats)
 cache_app.command("clear")(cache_clear)

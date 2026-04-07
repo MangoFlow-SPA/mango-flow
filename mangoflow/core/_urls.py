@@ -28,6 +28,11 @@ def _build_urlpatterns():
     from mangoflow.core.seo.views import robots_txt
 
     patterns.append(path("_mango/action/<str:action_name>", action_dispatch, name="mango_action"))
+
+    # Metrics endpoint
+    from mangoflow.core.metrics.views import metrics_view
+    patterns.append(path("_mango/metrics", metrics_view, name="mango_metrics"))
+
     patterns.append(path("health", health_check, name="health"))
     patterns.append(path("health/ready", health_ready, name="health_ready"))
     patterns.append(path("robots.txt", robots_txt, name="robots_txt"))

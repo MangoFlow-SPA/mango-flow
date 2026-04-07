@@ -50,6 +50,7 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
         "django.contrib.messages.middleware.MessageMiddleware",
         "django.middleware.clickjacking.XFrameOptionsMiddleware",
         "mangoflow.core.spa.SPAMiddleware",
+        "mangoflow.core.logging.middleware.RequestLoggingMiddleware",
     ]
     # CORS middleware — if origins configured
     if config.security.cors_origins:

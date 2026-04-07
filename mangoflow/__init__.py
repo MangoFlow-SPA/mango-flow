@@ -21,6 +21,7 @@ from mangoflow.core.plugins import Plugin
 from mangoflow.core.actions.streaming import stream
 from mangoflow.core.tasks import task
 from mangoflow.core.static_gen import static_paths, invalidate_page
+from mangoflow.core.notifications import notify
 
 # VersionedModel requires Django setup (it's a Model subclass)
 # Import via: from mangoflow.core.concurrency import VersionedModel
@@ -30,6 +31,6 @@ __all__ = [
     "page_context", "action", "task",
     "store", "persist", "mutations", "computed", "store_update",
     "feature_enabled", "track", "Plugin", "stream",
-    "static_paths", "invalidate_page",
+    "static_paths", "invalidate_page", "notify",
     "__version__",
 ]
