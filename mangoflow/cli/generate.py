@@ -231,6 +231,22 @@ def generate_store(
     rprint(f"[green]Created[/green] {target}")
 
 
+def generate_types() -> None:
+    """Generate TypeScript type declarations for actions, stores, components."""
+    from mangoflow.cli._django import ensure_django
+
+    ensure_django()
+
+    from mangoflow.core.devtools.typegen import generate_all_types
+
+    cwd = Path.cwd()
+    output = cwd / "static" / "js" / "mangoflow.d.ts"
+
+    generate_all_types(output)
+    rprint(f"[green]Generated[/green] {output}")
+    rprint("  Add to your tsconfig.json types array, or import directly in JS files.")
+
+
 def generate_plugin(
     name: str = typer.Argument(..., help="Plugin package name."),
 ) -> None:

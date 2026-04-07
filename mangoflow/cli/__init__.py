@@ -76,11 +76,12 @@ from mangoflow.cli.cache import cache_stats, cache_clear  # noqa: E402
 from mangoflow.cli.deploy import deploy  # noqa: E402
 from mangoflow.cli.generate import (  # noqa: E402
     generate_auth, generate_component, generate_action,
-    generate_model, generate_store, generate_plugin,
+    generate_model, generate_store, generate_plugin, generate_types,
 )
 from mangoflow.cli.migrate_project import migrate_project  # noqa: E402
 from mangoflow.cli.eject import eject  # noqa: E402
 from mangoflow.cli.upgrade import upgrade  # noqa: E402
+from mangoflow.cli.benchmark import benchmark  # noqa: E402
 
 app.command()(create)
 app.command()(dev)
@@ -94,6 +95,7 @@ app.command()(workers)
 app.command("migrate-project")(migrate_project)
 app.command()(eject)
 app.command()(upgrade)
+app.command()(benchmark)
 
 db_app.command("migrate")(migrate)
 db_app.command("makemigrations")(makemigrations)
@@ -114,3 +116,4 @@ generate_app.command("action")(generate_action)
 generate_app.command("model")(generate_model)
 generate_app.command("store")(generate_store)
 generate_app.command("plugin")(generate_plugin)
+generate_app.command("types")(generate_types)

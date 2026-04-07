@@ -61,9 +61,12 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
     # Locale middleware — if multiple languages
     if len(config.i18n.languages) > 1:
         base_middleware.insert(3, "django.middleware.locale.LocaleMiddleware")
-    # N+1 detection middleware — only in dev
+    # ETag middleware for API JSON responses
+    base_middleware.append("mangoflow.core.concurrency.etag.ETagMiddleware")
+    # Dev-only middleware
     if config.debug:
         base_middleware.append("mangoflow.core.compiler.n_plus_one.NPlusOneMiddleware")
+        base_middleware.append("mangoflow.core.devtools.error_overlay.ErrorOverlayMiddleware")
     settings["MIDDLEWARE"] = base_middleware
 
     # -- Templates --
