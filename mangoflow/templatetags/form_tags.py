@@ -241,3 +241,48 @@ def do_model_form(parser: template.base.Parser, token: template.base.Token) -> M
             kwargs[key.strip()] = val.strip("'\"")
 
     return ModelFormNode(model_ref, kwargs)
+
+
+# ── Widget tags ──
+
+
+@register.simple_tag
+def date_picker(name: str, value: str = "", min_value: str = "", max_value: str = ""):
+    """{% date_picker 'birthdate' min_value='2000-01-01' %}"""
+    from mangoflow.core.forms.widgets import render_date_picker
+
+    return mark_safe(render_date_picker(name, value, min_value, max_value))
+
+
+@register.simple_tag
+def color_picker(name: str, value: str = "#000000"):
+    """{% color_picker 'theme_color' value='#e94560' %}"""
+    from mangoflow.core.forms.widgets import render_color_picker
+
+    return mark_safe(render_color_picker(name, value))
+
+
+@register.simple_tag
+def tags_input(name: str, value: str = "", suggestions: str = ""):
+    """{% tags_input 'tags' suggestions='python,django,react' %}"""
+    from mangoflow.core.forms.widgets import render_tags_input
+
+    initial = [t.strip() for t in value.split(",") if t.strip()] if value else []
+    sugg = [s.strip() for s in suggestions.split(",") if s.strip()] if suggestions else []
+    return mark_safe(render_tags_input(name, initial, sugg))
+
+
+@register.simple_tag
+def autocomplete(name: str, source_url: str, value: str = "", placeholder: str = "Start typing..."):
+    """{% autocomplete 'user' source_url='/api/search/users' %}"""
+    from mangoflow.core.forms.widgets import render_autocomplete
+
+    return mark_safe(render_autocomplete(name, value, source_url, placeholder))
+
+
+@register.simple_tag
+def file_upload(name: str, accept: str = "", multiple: bool = False, max_size: str = "10MB"):
+    """{% file_upload 'cover' accept='image/*' max_size='5MB' %}"""
+    from mangoflow.core.forms.widgets import render_file_upload
+
+    return mark_safe(render_file_upload(name, accept, multiple, max_size))
