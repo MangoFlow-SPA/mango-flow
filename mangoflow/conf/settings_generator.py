@@ -55,6 +55,12 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
     # CORS middleware — if origins configured
     if config.security.cors_origins:
         base_middleware.insert(2, "mangoflow.core.cors.CORSMiddleware")
+    # Timezone middleware — if i18n.use_tz
+    if config.i18n.use_tz:
+        base_middleware.append("mangoflow.core.i18n.middleware.TimezoneMiddleware")
+    # Locale middleware — if multiple languages
+    if len(config.i18n.languages) > 1:
+        base_middleware.insert(3, "django.middleware.locale.LocaleMiddleware")
     # N+1 detection middleware — only in dev
     if config.debug:
         base_middleware.append("mangoflow.core.compiler.n_plus_one.NPlusOneMiddleware")
@@ -88,6 +94,7 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
                     "mangoflow.core.i18n.tags",
                     "mangoflow.templatetags.feature_tags",
                     "mangoflow.templatetags.route_tags",
+                    "mangoflow.core.i18n.filters",
                 ],
             },
         }

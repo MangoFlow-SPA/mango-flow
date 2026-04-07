@@ -98,6 +98,7 @@ class Config:
         use_i18n: bool = True
         use_l10n: bool = True
         use_tz: bool = True
+        url_prefix: bool = False  # /fr/blog, /en/blog when True
 
     @dataclass
     class Security:

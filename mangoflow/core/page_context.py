@@ -82,13 +82,20 @@ def load_page_context(
     if ctx_fn is None:
         return {}
 
-    # Call the function
+    # Call the function (sync or async)
     import inspect
 
     sig = inspect.signature(ctx_fn)
     params = list(sig.parameters.keys())
+    is_async = inspect.iscoroutinefunction(ctx_fn)
 
-    if len(params) >= 2:
+    if is_async:
+        from asgiref.sync import async_to_sync
+        if len(params) >= 2:
+            result = async_to_sync(ctx_fn)(request, **url_kwargs)
+        else:
+            result = async_to_sync(ctx_fn)(request)
+    elif len(params) >= 2:
         # context(request, slug=..., id=...)
         result = ctx_fn(request, **url_kwargs)
     else:

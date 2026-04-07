@@ -102,11 +102,25 @@ def action_dispatch(request: HttpRequest, action_name: str) -> HttpResponse:
                 logger.exception(f"Stream action '{action_name}' failed: {e}")
                 return JsonResponse({"status": "error", "message": str(e)}, status=500)
 
+    # Detect async action
+    import inspect
+
+    is_async = inspect.iscoroutinefunction(fn)
+
     # Execute the action
     try:
         use_atomic = meta.atomic if meta else True
 
-        if use_atomic:
+        if is_async:
+            # Async action — use asgiref.sync to execute
+            from asgiref.sync import async_to_sync
+
+            if use_atomic:
+                with transaction.atomic():
+                    result = async_to_sync(fn)(request, **validated_params)
+            else:
+                result = async_to_sync(fn)(request, **validated_params)
+        elif use_atomic:
             with transaction.atomic():
                 result = fn(request, **validated_params)
         else:
