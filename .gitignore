@@ -16,3 +16,4 @@ mangoflow/runtime/dist/*.map
 node_modules/
 media/
 myapp/
+/testapp/

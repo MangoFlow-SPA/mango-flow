@@ -43,9 +43,9 @@ dev = [
 mango = "mangoflow.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/mangoflow/mangoflow"
+Homepage = "https://github.com/MangoFlow-SPA/mango-flow"
 Documentation = "https://mangoflow.dev"
-Repository = "https://github.com/mangoflow/mangoflow"
+Repository = "https://github.com/MangoFlow-SPA/mango-flow"
 
 [tool.hatch.build.targets.wheel]
 packages = ["mangoflow"]
