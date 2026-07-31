@@ -56,6 +56,7 @@ class Config:
         code_splitting: bool = True
         prefetch: str = "viewport"
         sourcemaps: str = "hidden"
+        chart_js_url: str = ""  # Override the Chart.js bundle URL used by {% chart %}
 
     @dataclass
     class Auth:

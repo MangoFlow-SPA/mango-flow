@@ -11,6 +11,7 @@ import { initReactive, refreshReactive, destroyReactive, setStoreGetter } from "
 import { initPrefetch } from "./prefetch";
 import { callAction } from "./actions";
 import { initStores, storeManager, getStore } from "./stores";
+import { initHMR } from "./hmr";
 
 // ── Initialization ──
 
@@ -37,6 +38,7 @@ function init(): void {
   initRouter();
   initReactive();
   initPrefetch();
+  initHMR(); // no-op unless config.debug
 
   log("Core", "all modules initialized");
 }

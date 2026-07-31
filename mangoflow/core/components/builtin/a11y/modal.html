@@ -1,0 +1,22 @@
+{% prop id required %}
+{% prop title default="" %}
+{% prop close_label default="Close" %}
+{% comment %} Accessible modal dialog — WAI-ARIA dialog pattern.
+   Open with: <button data-modal-open="{{ id }}">…</button>
+   Focus is trapped inside; Escape or the backdrop closes; focus returns
+   to the trigger on close. {% endcomment %}
+<div data-mango-modal id="{{ id }}" hidden>
+  <div class="mango-modal-backdrop" data-modal-close></div>
+  <div class="mango-modal-panel" role="dialog" aria-modal="true"
+       {% if title %}aria-labelledby="{{ id }}-title"{% endif %} tabindex="-1">
+    <div class="mango-modal-header">
+      {% if title %}<h2 class="mango-modal-title" id="{{ id }}-title">{{ title }}</h2>{% endif %}
+      <button type="button" class="mango-modal-close" data-modal-close
+              aria-label="{{ close_label }}">&times;</button>
+    </div>
+    <div class="mango-modal-body">
+      {% slot %}{% endslot %}
+    </div>
+  </div>
+</div>
+<script src="/_mango/a11y.js" defer data-mango-a11y-src></script>

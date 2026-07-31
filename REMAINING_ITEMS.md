@@ -1,8 +1,8 @@
 # MangoFlow — Items restants
 
-État actuel : **289/300 (96,3 %)** · 604 tests passants.
+État actuel : **293/300 (97,7 %)** · 650 tests passants.
 
-**6 items complétés** dans le sprint final (#1, #3, #4, #8, #10, #13). Les **7 items restants** nécessitent tous un écosystème externe (npm, navigateurs, IDE) ou un travail produit hors du périmètre Python/Django.
+**4 items complétés** dans le sprint dataviz/a11y/HMR (#6, #7, #11, #12), après les 6 du sprint final (#1, #3, #4, #8, #10, #13). Les **3 items restants** nécessitent tous un repo séparé ou des binaires navigateurs (npm, Marketplace, Playwright).
 
 ---
 
@@ -130,7 +130,11 @@
 
 ---
 
-## 6. Composants UI accessibles par défaut (Section 40)
+## ✅ 6. Composants UI accessibles par défaut (Section 40) — FAIT
+
+**Livré** `mangoflow/core/components/builtin/a11y/` : `a11y/modal` (dialog ARIA, focus trap, Escape, retour de focus), `a11y/tabs` (roving tabindex, flèches/Home/End), `a11y/menu` (menu-button, type-ahead), `a11y/combobox` (WAI-ARIA 1.2, aria-activedescendant), `a11y/toast` (`role="status"` + API `MangoFlow.toast()` / évènement `mango:toast`). Comportements servis sur `/_mango/a11y.js`. Les composants builtin sont enregistrés dans le registre (un composant projet du même nom prime). Tests dans `tests/test_a11y_components.py`. *La validation axe-core/clavier en navigateur réel reste liée à l'item #2 (Playwright).*
+
+<details><summary>Spec d'origine</summary>
 
 **Objectif** Fournir une bibliothèque de composants pré-faits (Modal, Tabs, Menu, Combobox, Toast) qui respectent ARIA, focus management et navigation clavier sans configuration.
 
@@ -148,9 +152,15 @@
 
 **Acceptation** Chaque composant passe `axe-core` sans violation et est utilisable au clavier seul (sans souris).
 
+</details>
+
 ---
 
-## 7. Réconciliation état `x-data` au HMR (Section 37.2.1)
+## ✅ 7. Réconciliation état `x-data` au HMR (Section 37.2.1) — FAIT
+
+**Livré** Chaîne HMR complète : watcher watchdog (`start_watcher`, debounce 200 ms sur pages/components/templates/static) → endpoint SSE `/_mango/hmr` (dev only) → client `runtime/src/hmr.ts` qui refetch la page, puis `serializeReactiveStates()` → morph idiomorph → `refreshReactive()` → `restoreReactiveStates()` (`runtime/src/reactive.ts`). Matching par clé stable (`id` > `data-x-id` > index documentaire) ; la restauration est sautée si l'expression `x-data` a changé dans l'édition. Évènement `mango:hmr` émis. `mango dev` démarre le watcher. Bundles rebuildés. Tests dans `tests/test_hmr_reconciliation.py`.
+
+<details><summary>Spec d'origine</summary>
 
 **Objectif** Au hot reload d'un template, conserver l'état réactif des `x-data` (compteurs, inputs, expansions) pour ne pas perdre le contexte de debug.
 
@@ -169,6 +179,8 @@
 5. Test : `ReactiveTestCase` qui simule un HMR cycle et vérifie qu'un counter à 5 reste à 5.
 
 **Acceptation** Démo manuelle : page avec compteur, modifier le template, voir le compteur conservé.
+
+</details>
 
 ---
 
@@ -246,7 +258,11 @@
 
 ---
 
-## 11. `{% chart %}`, `{% datatable %}`, `{% export_button %}` (Section 47)
+## ✅ 11. `{% chart %}`, `{% datatable %}`, `{% export_button %}` (Section 47) — FAIT
+
+**Livré** `mangoflow/templatetags/dataviz_tags.py` (enregistré en builtins) + client `dataviz_client.js` injecté une fois par page. `{% chart %}` accepte dict / liste+labels / datasets multi-séries / `options=` JSON → `<canvas data-mango-chart>`. `{% datatable %}` rend la table complète côté serveur (progressive enhancement) puis pagination + recherche client, champs `"title:Titre,author.name"` avec chemins pointés. `{% export_button "id-table" %}` télécharge le CSV (BOM Excel, échappement RFC 4180) via Blob — toutes les lignes, pas seulement la page visible. Tests dans `tests/test_dataviz.py`.
+
+<details><summary>Spec d'origine</summary>
 
 **Objectif** Tags template pour visualisation rapide de données dans les pages admin/dashboard sans écrire de JS.
 
@@ -266,9 +282,15 @@
 
 **Acceptation** Une page de dashboard qui affiche un bar chart, une table paginée, et un bouton qui télécharge le CSV.
 
+</details>
+
 ---
 
-## 12. Tree-shaking de Chart.js (Section 47)
+## ✅ 12. Tree-shaking de Chart.js (Section 47) — FAIT
+
+**Livré** Chart.js n'est jamais dans le bundle SPA : le client dataviz n'est injecté que sur les pages utilisant un tag dataviz, et Chart.js est chargé par **import dynamique paresseux** uniquement quand un `[data-mango-chart]` est présent (`if (!els.length) return` avant tout import). URL du bundle configurable via `Config.Build(chart_js_url=…)` ou `window.MANGO_CHARTJS_URL` (défaut : jsDelivr ESM). Une page sans chart ne télécharge donc 0 octet de Chart.js — au-delà de l'objectif des ~80 KB économisés.
+
+<details><summary>Spec d'origine</summary>
 
 **Objectif** Ne pas inclure Chart.js (~80KB) dans le bundle SPA si aucune page ne l'utilise.
 
@@ -283,6 +305,8 @@
 4. Test : build d'une page avec et sans chart, mesurer la taille du bundle.
 
 **Acceptation** Bundle sans chart < bundle avec chart de ~80 KB.
+
+</details>
 
 ---
 
@@ -322,19 +346,18 @@
 | 3 | `--coverage` flag | ✅ Fait | S | coverage.py |
 | 4 | `mango settings show/export` | ✅ Fait | S | — |
 | 5 | Extension VS Code + LSP | ⏳ Restant | XL | TS + pygls + Marketplace |
-| 6 | Composants UI a11y | ⏳ Restant | L | — (mais long) |
-| 7 | HMR `x-data` reconciliation | ⏳ Restant | M | runtime client TS |
+| 6 | Composants UI a11y | ✅ Fait | L | validation axe via #2 |
+| 7 | HMR `x-data` reconciliation | ✅ Fait | M | — |
 | 8 | launch.json + docs debug | ✅ Fait | XS | — |
 | 9 | Multi-tenancy plugin | ⏳ Restant | XL | repo séparé |
 | 10 | Streaming LLM | ✅ Fait | M | — |
-| 11 | Chart/datatable tags | ⏳ Restant | L | Chart.js + DataTables |
-| 12 | Tree-shaking Chart.js | ⏳ Restant | S | dépend de #11 |
+| 11 | Chart/datatable tags | ✅ Fait | L | Chart.js chargé à la demande |
+| 12 | Tree-shaking Chart.js | ✅ Fait | S | — |
 | 13 | `@check` custom | ✅ Fait | S | — |
 
-**6 items complétés** (#1, #3, #4, #8, #10, #13) → **289/300 (96,3 %)**, 604 tests.
+**10 items complétés** (#1, #3, #4, #6, #7, #8, #10, #11, #12, #13) → **293/300 (97,7 %)**, 650 tests.
 
-**7 items restants**, tous nécessitent un écosystème externe :
-- **#2, #7** : Node/TypeScript (runtime client + Playwright)
-- **#5, #9** : repo séparé (extension VS Code, plugin multi-tenancy)
-- **#6** : long, et la validation réelle dépend de #2 (Playwright)
-- **#11, #12** : choix produit librairie dataviz (Chart.js vs alternatives) puis bundling JS
+**3 items restants**, tous hors du périmètre de ce repo :
+- **#2** : Playwright (binaires navigateurs + CI dédiée) — valide aussi le clavier/axe-core de #6
+- **#5** : extension VS Code + LSP (repo séparé, Marketplace)
+- **#9** : plugin multi-tenancy `mangoflow-tenants` (repo séparé)

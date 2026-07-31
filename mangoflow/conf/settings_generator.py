@@ -78,6 +78,7 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
                 str(project_dir / "components"),
                 str(project_dir / "templates"),
                 str(Path(__file__).parent.parent / "core" / "email" / "templates"),
+                str(Path(__file__).parent.parent / "core" / "components" / "builtin"),
             ],
             "APP_DIRS": True,
             "OPTIONS": {
@@ -99,6 +100,7 @@ def generate_settings(config: Any, project_dir: Path) -> dict[str, Any]:
                     "mangoflow.templatetags.route_tags",
                     "mangoflow.core.i18n.filters",
                     "mangoflow.templatetags.realtime_tags",
+                    "mangoflow.templatetags.dataviz_tags",
                 ],
             },
         }

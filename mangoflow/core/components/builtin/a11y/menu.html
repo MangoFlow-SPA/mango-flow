@@ -1,0 +1,15 @@
+{% prop id required %}
+{% prop label required %}
+{% comment %} Accessible dropdown menu — WAI-ARIA menu-button pattern.
+   Provide items as <button> or <a> children; roles are assigned automatically.
+   Up/Down arrows move focus, Escape closes and refocuses the trigger,
+   printable characters jump to the matching item (type-ahead). {% endcomment %}
+<div data-mango-menu id="{{ id }}" class="mango-menu">
+  <button type="button" data-menu-trigger aria-haspopup="true"
+          aria-expanded="false" aria-controls="{{ id }}-list">{{ label }}</button>
+  <div id="{{ id }}-list" class="mango-menu-list" role="menu" hidden
+       aria-labelledby="{{ id }}">
+    {% slot %}{% endslot %}
+  </div>
+</div>
+<script src="/_mango/a11y.js" defer data-mango-a11y-src></script>

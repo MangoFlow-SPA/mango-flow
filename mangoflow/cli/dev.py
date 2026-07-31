@@ -5,8 +5,6 @@ In the future (when Vite integration is full), this will also launch
 Vite dev server in parallel for HMR on JS/CSS.
 """
 
-import os
-import sys
 
 import typer
 from rich import print as rprint
@@ -35,9 +33,29 @@ def dev(
     # Show routes summary
     _print_routes_summary()
 
+    # Template/asset watcher → HMR events on /_mango/hmr (needs watchdog)
+    _start_hmr_watcher()
+
     from django.core.management import call_command
 
     call_command("runserver", f"{host}:{port}", use_reloader=True, verbosity=1)
+
+
+def _start_hmr_watcher() -> None:
+    from pathlib import Path
+
+    from django.conf import settings
+
+    try:
+        from mangoflow.core.devtools.hmr import start_watcher
+
+        observer = start_watcher(Path(settings.MANGOFLOW_PROJECT_DIR))
+        if observer is not None:
+            rprint("  [dim]HMR: watching pages/, components/, templates/, static/[/dim]\n")
+        else:
+            rprint("  [dim]HMR: off (pip install watchdog to enable)[/dim]\n")
+    except Exception:
+        pass
 
 
 def _print_routes_summary() -> None:

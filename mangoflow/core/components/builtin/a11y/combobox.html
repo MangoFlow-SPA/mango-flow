@@ -1,0 +1,20 @@
+{% prop id required %}
+{% prop label required %}
+{% prop name default="" %}
+{% prop placeholder default="" %}
+{% comment %} Accessible combobox — WAI-ARIA 1.2 combobox + listbox pattern.
+   Provide options as <li role="option" data-value="…">Label</li> children.
+   Typing filters the list; Up/Down/Home/End navigate; Enter selects;
+   Escape closes. aria-activedescendant tracks the highlighted option. {% endcomment %}
+<div data-mango-combobox id="{{ id }}" class="mango-combobox">
+  <label for="{{ id }}-input">{{ label }}</label>
+  <input id="{{ id }}-input" type="text" role="combobox"
+         aria-expanded="false" aria-controls="{{ id }}-listbox"
+         aria-autocomplete="list" autocomplete="off"
+         {% if name %}name="{{ name }}"{% endif %}
+         {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}>
+  <ul id="{{ id }}-listbox" class="mango-combobox-list" role="listbox" hidden>
+    {% slot %}{% endslot %}
+  </ul>
+</div>
+<script src="/_mango/a11y.js" defer data-mango-a11y-src></script>

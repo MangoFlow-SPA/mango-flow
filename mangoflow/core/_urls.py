@@ -33,6 +33,15 @@ def _build_urlpatterns():
     from mangoflow.core.metrics.views import metrics_view
     patterns.append(path("_mango/metrics", metrics_view, name="mango_metrics"))
 
+    # A11y component behaviors (modal, tabs, menu, combobox, toast)
+    from mangoflow.core.components.assets import a11y_behaviors_js
+    patterns.append(path("_mango/a11y.js", a11y_behaviors_js, name="mango_a11y_js"))
+
+    # HMR events (dev only — the view itself 404s when DEBUG is off)
+    if getattr(settings, "DEBUG", False):
+        from mangoflow.core.devtools.hmr import hmr_events
+        patterns.append(path("_mango/hmr", hmr_events, name="mango_hmr"))
+
     # Realtime SSE endpoints
     from mangoflow.core.realtime.views import live_subscribe, live_presence
     patterns.append(path("_mango/live", live_subscribe, name="mango_live"))

@@ -1,0 +1,13 @@
+{% prop position default="bottom-right" %}
+{% prop duration default="4000" %}
+{% comment %} Accessible toast region — announced politely to screen readers.
+   Place once per layout, then trigger from anywhere:
+
+   JavaScript:  MangoFlow.toast("Saved!", {type: "success"})
+   x-directive: @click="$dispatch('mango:toast', {message: 'Saved!'})"
+
+   Toasts auto-dismiss after `duration` ms (0 disables) and can be
+   dismissed with their close button. {% endcomment %}
+<div data-mango-toasts class="mango-toasts mango-toasts--{{ position }}"
+     role="status" aria-live="polite" data-duration="{{ duration }}"></div>
+<script src="/_mango/a11y.js" defer data-mango-a11y-src></script>

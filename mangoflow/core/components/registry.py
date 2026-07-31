@@ -12,7 +12,6 @@ Naming convention:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 from mangoflow.core.components.props import PropDef, parse_prop_defs_from_template
 
@@ -107,9 +106,19 @@ def get_registry() -> ComponentRegistry:
     return _registry
 
 
+#: Built-in components shipped with the framework (a11y/modal, a11y/tabs, …).
+BUILTIN_COMPONENTS_DIR = Path(__file__).parent / "builtin"
+
+
 def ensure_components_scanned() -> None:
-    """Ensure components have been scanned from the project directory."""
+    """Ensure components have been scanned.
+
+    Built-ins are scanned first, then the project's components/ directory —
+    so a project component with the same name overrides the built-in one.
+    """
     from django.conf import settings
+
+    _registry.scan(BUILTIN_COMPONENTS_DIR)
 
     project_dir = Path(getattr(settings, "MANGOFLOW_PROJECT_DIR", "."))
     components_dir = project_dir / "components"

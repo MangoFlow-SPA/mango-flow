@@ -8,7 +8,7 @@ MangoFlow transforme Django en une plateforme d'applications web modernes compl�
 ![Django](https://img.shields.io/badge/django-5.2-092E20)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Status](https://img.shields.io/badge/status-pre--alpha-orange)
-![Tests](https://img.shields.io/badge/tests-604%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-650%20passing-brightgreen)
 
 ```bash
 pip install mangoflow
@@ -421,7 +421,9 @@ Les guards s'exécutent **avant** la vue en cascade (racine → feuille) avec co
 - **Tâches de fond** : décorateur `@task`, file en mémoire pour le dev, workers via `mango workers`.
 - **Monitoring** : `/health` + `/health/ready`, métriques `/_mango/metrics`, règles d'alerte avec webhooks, instantanés mémoire.
 - **API** : helpers `api.paginate`, `api.respond` (négociation de contenu), sérialisation automatique modèle → JSON (champs `password|secret|token|hash` exclus par défaut).
-- **Outils de dev** : HMR (watchdog + SSE), overlay d'erreurs stylé avec extraits de code, django-debug-toolbar auto-configurée, génération de types TypeScript (`mango generate types`), audit d'accessibilité statique (`mango check --a11y`, panneau axe-core).
+- **Composants accessibles** : `a11y/modal`, `a11y/tabs`, `a11y/menu`, `a11y/combobox`, `a11y/toast` — WAI-ARIA, focus trap, navigation clavier complète (flèches, Home/End, type-ahead), API `MangoFlow.toast()` ; surchargeables par un composant projet du même nom.
+- **Dataviz** : `{% chart %}` (Chart.js chargé paresseusement — 0 octet si la page n'a pas de graphique), `{% datatable %}` (table rendue côté serveur + pagination/recherche client), `{% export_button %}` (export CSV côté client, toutes lignes).
+- **Outils de dev** : HMR complet (watcher watchdog → SSE `/_mango/hmr` → morphing DOM **avec préservation de l'état `x-data`** — un compteur à 5 reste à 5 après édition du template), overlay d'erreurs stylé avec extraits de code, django-debug-toolbar auto-configurée, génération de types TypeScript (`mango generate types`), audit d'accessibilité statique (`mango check --a11y`, panneau axe-core).
 - **Plugins** : classe `Plugin` (routes, middleware, tags, settings), scaffolding `mango generate plugin`.
 - **Checks custom** : décorateur `@check(name=…, severity=…)` intégré à `mango check`.
 - **Utilitaires** : `geo` (haversine, bbox, GeoJSON — sans GDAL), `humanize`, `toast()`, analytics (gtag / Plausible / Matomo, respect du DNT).
@@ -469,7 +471,7 @@ class TestBlogPage(ReactiveTestCase):
 
 Également : `MangoTestClient`, `ActionTestCase` (test unitaire d'actions via `RequestFactory`), `render_component`. L'intégration pytest est native (`pytest-django`), et `mango test --coverage --min-coverage=85` impose un seuil de couverture. Pour les tests E2E navigateur, utilisez Playwright en complément.
 
-Le dépôt lui-même contient **37 fichiers de tests / ~604 tests** couvrant routeur, compilateur, optimiseur, stores, composants, actions, formulaires, auth, temps réel, monitoring, admin et devtools.
+Le dépôt lui-même contient **38 fichiers de tests / 650 tests** couvrant routeur, compilateur, optimiseur, stores, composants (dont les composants a11y), actions, formulaires, auth, temps réel, HMR, dataviz, monitoring, admin et devtools.
 
 ## Déploiement
 
@@ -521,8 +523,8 @@ MangoFlow ne vous enferme pas :
 
 ⚠️ **Pré-alpha (v0.1.0).** L'API peut changer sans préavis ; ne pas utiliser en production.
 
-- **289 / 300 items** du cahier des charges implémentés (96,3 %), 604 tests passants.
-- Les items restants dépendent d'écosystèmes externes : extension VS Code + LSP, tests E2E Playwright, tags `{% chart %}`/`{% datatable %}`, réconciliation d'état `x-data` pendant le HMR, plugin multi-tenancy, bibliothèque de composants accessibles.
+- **293 / 300 items** du cahier des charges implémentés (97,7 %), 650 tests passants.
+- Les 3 items restants sortent du périmètre de ce dépôt : extension VS Code + LSP (repo séparé), tests E2E Playwright (binaires navigateurs), plugin multi-tenancy `mangoflow-tenants` (repo séparé).
 - Documents de conception (en français) à la racine : `MangoFlow_Cahier_des_Charges_v1.0.md` (spécification complète), `Analyse_Concurrentielle_NextJS.md`, `REMAINING_ITEMS.md` (suivi détaillé).
 
 ### Développer sur le framework

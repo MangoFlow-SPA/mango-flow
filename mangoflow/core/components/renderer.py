@@ -7,7 +7,6 @@ Handles component nesting with recursion depth protection.
 from __future__ import annotations
 
 import threading
-from pathlib import Path
 from typing import Any
 
 from django.http import HttpRequest

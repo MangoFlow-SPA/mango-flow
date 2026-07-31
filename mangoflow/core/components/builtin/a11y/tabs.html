@@ -1,0 +1,17 @@
+{% prop id required %}
+{% prop label default="Tabs" %}
+{% comment %} Accessible tabs — WAI-ARIA tabs pattern with roving tabindex.
+   Provide panels as children with a data-tab-label attribute:
+
+   {% component 'a11y/tabs' id="settings" %}
+     <section data-tab-label="General">…</section>
+     <section data-tab-label="Advanced">…</section>
+   {% endcomponent %}
+
+   The tablist is built from data-tab-label attributes; Left/Right/Home/End
+   move between tabs, aria-selected/aria-controls are managed automatically.
+   Without JavaScript, all panels render stacked (progressive enhancement). {% endcomment %}
+<div data-mango-tabs id="{{ id }}" data-tabs-label="{{ label }}">
+  {% slot %}{% endslot %}
+</div>
+<script src="/_mango/a11y.js" defer data-mango-a11y-src></script>

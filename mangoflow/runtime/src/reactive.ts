@@ -56,6 +56,72 @@ export function destroyReactive(root: Element = document.body): void {
   }
 }
 
+// ── HMR state reconciliation ──
+
+export interface SerializedScopeState {
+  /** Stable key: element id, data-x-id, or document-order index. */
+  xid: string;
+  /** The x-data expression — restore is skipped if the template changed it. */
+  expr: string;
+  data: Record<string, unknown>;
+}
+
+function stableKey(el: HTMLElement, index: number): string {
+  return el.id || el.dataset.xId || `x${index}`;
+}
+
+/**
+ * Snapshot the state of every live x-data scope (JSON-safe values only).
+ * Used by the HMR client before a DOM morph.
+ */
+export function serializeReactiveStates(
+  root: Element = document.body
+): SerializedScopeState[] {
+  const out: SerializedScopeState[] = [];
+  const elements = root.querySelectorAll<HTMLElement>("[x-data]");
+  elements.forEach((el, index) => {
+    const scope = scopes.get(el);
+    if (!scope) return;
+    try {
+      out.push({
+        xid: stableKey(el, index),
+        expr: el.getAttribute("x-data") || "",
+        data: JSON.parse(JSON.stringify(scope.data)),
+      });
+    } catch {
+      // Non-serializable state (DOM refs, cycles) — skip this scope
+    }
+  });
+  return out;
+}
+
+/**
+ * Restore previously serialized scope states after a morph + re-init.
+ *
+ * A scope is matched by its stable key (id, data-x-id, or position) and
+ * only restored when its x-data expression is unchanged — if the edit
+ * modified the initial state, the fresh values win. Returns the number
+ * of scopes restored.
+ */
+export function restoreReactiveStates(
+  states: SerializedScopeState[],
+  root: Element = document.body
+): number {
+  const byKey = new Map(states.map((s) => [s.xid, s]));
+  let restored = 0;
+  const elements = root.querySelectorAll<HTMLElement>("[x-data]");
+  elements.forEach((el, index) => {
+    const saved = byKey.get(stableKey(el, index));
+    if (!saved) return;
+    if (saved.expr !== (el.getAttribute("x-data") || "")) return;
+    const scope = scopes.get(el);
+    if (!scope) return;
+    Object.assign(scope.proxy, saved.data);
+    restored++;
+  });
+  return restored;
+}
+
 /**
  * Re-initialize reactive after DOM morph.
  */
@@ -111,6 +177,10 @@ function createScope(el: HTMLElement): ReactiveScope {
 
   const scope: ReactiveScope = { el, data, proxy, refs, cleanups, parent };
   scopes.set(el, scope);
+
+  // Expose live state for morph.ts (Alpine-compatible convention) so
+  // x-data survives SPA morphs on elements with a stable id.
+  (el as HTMLElement & { _x_dataStack?: unknown[] })._x_dataStack = [data];
 
   // Collect refs
   collectRefs(el, refs);
